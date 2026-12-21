@@ -1,0 +1,14 @@
+{
+  "name": "simulator-pasar-loak",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Simulator Pasar Loak Sidomulyo — Cloud Auth, Save & Diamond Store powered by Supabase (PostgreSQL) on Vercel",
+  "scripts": {
+    "build": "node generate-version.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.1",
+    "@vercel/functions": "^3.10.0",
+    "pg": "^8.13.1"
+  }
+}

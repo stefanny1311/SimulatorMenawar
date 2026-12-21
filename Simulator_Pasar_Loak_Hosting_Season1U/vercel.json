@@ -1,0 +1,42 @@
+{
+  "cleanUrls": false,
+  "buildCommand": "node generate-version.js",
+  "outputDirectory": ".",
+  "headers": [
+    {
+      "source": "/version.json",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store, no-cache, must-revalidate, max-age=0"
+        }
+      ]
+    },
+    {
+      "source": "/api/supabase-config",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store, max-age=0"
+        }
+      ]
+    }
+  ],
+  "functions": {
+    "api/supabase-config.js": {
+      "maxDuration": 10
+    },
+    "api/db.js": {
+      "maxDuration": 10
+    },
+    "api/create-payment.js": {
+      "maxDuration": 10
+    },
+    "api/saweria-webhook.js": {
+      "maxDuration": 10
+    },
+    "api/claim-diamond.js": {
+      "maxDuration": 10
+    }
+  }
+}

@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#3b2c1e" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png" />
+  <title>Simulator Pasar Loak — Sidomulyo</title>
+  <meta name="google-adsense-account" content="ca-pub-4626501946259699" />
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4626501946259699"
+    crossorigin="anonymous"></script>
+  <script defer src="/_vercel/insights/script.js"></script>
+  <link rel="stylesheet" href="style.css?v=58" />
+</head>
+
+<body>
+  <div class="viewport">
+    <!-- Top HUD Bar (gaya krem tipis seperti referensi) -->
+    <header class="topbar">
+      <div class="top-left" id="topLeft">
+        <div class="hud-brand brand-title-txt" title="Simulator Pasar Loak — Barang Antik Sidomulyo">
+          <img src="assets/logo-bar.png" alt="Logo Simulator Pasar Loak" class="hud-brand-logo" />
+          <div class="hud-brand-txt"><span>SIMULATOR</span><span>PASAR LOAK</span></div>
+        </div>
+      </div>
+      <div class="top-right" id="topRight"></div>
+      <div class="top-btns" id="topBtns">
+        <button class="icon-btn" id="btnAccount" title="Akun Cloud Supabase (Daftar / Login)">👤</button>
+        <button class="icon-btn" id="btnMisi" title="Misi Harian & Mingguan">📋<span class="btn-badge hidden" id="misiBadge"></span></button>
+        <button class="icon-btn" id="btnSponsorAd" title="Bonus Sponsor / Iklan (+2 Energi, 1×/hari)">🎁</button>
+        <button class="icon-btn" id="btnHelp" title="Tutorial & Cara Main">❓</button>
+        <button class="icon-btn" id="btnSlots" title="Save / Load Slot & Menu Utama">💾</button>
+        <button class="icon-btn" id="btnTren" title="Tren & Event Pasar">📈</button>
+        <button class="icon-btn" id="btnKatalog" title="Katalog Koleksi & Pencapaian">📚<span class="btn-badge hidden" id="katalogBadge"></span></button>
+        <button class="icon-btn" id="btnReset" title="Ulangi Permainan di Slot Aktif">🔄</button>
+      </div>
+      <!-- Dropdown Menu Khusus Layar HP -->
+      <div class="mobile-menu-wrap" id="mobileMenuWrap">
+        <button type="button" class="mobile-menu-toggle" id="btnMobileMenu" aria-expanded="false" aria-haspopup="true" aria-controls="mobileDropdown" title="Buka Menu">
+          <span class="mm-ico">☰</span>
+          <span class="mm-txt">Menu</span>
+          <span class="mm-caret">▾</span>
+          <span class="btn-badge hidden" id="mobileMenuBadge"></span>
+        </button>
+        <div class="mobile-dropdown hidden" id="mobileDropdown" role="menu">
+          <div class="mm-user-row" id="mobileMenuUser">☁️ Belum Login • Mode Tamu</div>
+          <button type="button" class="mm-item" data-proxy="btnAccount" role="menuitem">
+            <span class="mm-item-ico">🔑</span>
+            <span class="mm-item-lbl" id="mmAccountLbl">Daftar / Login Akun</span>
+          </button>
+          <button type="button" class="mm-item" data-proxy="btnMisi" role="menuitem">
+            <span class="mm-item-ico">📋</span>
+            <span class="mm-item-lbl">Misi Harian &amp; Mingguan</span>
+            <span class="mm-item-badge hidden" id="mmBadgeMisi"></span>
+          </button>
+          <button type="button" class="mm-item" data-proxy="btnKatalog" role="menuitem">
+            <span class="mm-item-ico">📚</span>
+            <span class="mm-item-lbl">Katalog &amp; Pencapaian</span>
+            <span class="mm-item-badge hidden" id="mmBadgeKatalog"></span>
+          </button>
+          <button type="button" class="mm-item" data-proxy="btnTren" role="menuitem">
+            <span class="mm-item-ico">📈</span>
+            <span class="mm-item-lbl">Tren &amp; Event Pasar</span>
+          </button>
+          <button type="button" class="mm-item" data-proxy="btnSponsorAd" role="menuitem">
+            <span class="mm-item-ico">🎁</span>
+            <span class="mm-item-lbl">Bonus Sponsor (+2 Energi)</span>
+          </button>
+          <button type="button" class="mm-item" data-proxy="btnSlots" role="menuitem">
+            <span class="mm-item-ico">💾</span>
+            <span class="mm-item-lbl">Simpan / Load Slot</span>
+          </button>
+          <button type="button" class="mm-item" data-proxy="btnHelp" role="menuitem">
+            <span class="mm-item-ico">❓</span>
+            <span class="mm-item-lbl">Tutorial &amp; Cara Main</span>
+          </button>
+          <div class="mm-sep"></div>
+          <button type="button" class="mm-item is-danger" data-proxy="btnReset" role="menuitem">
+            <span class="mm-item-ico">🔄</span>
+            <span class="mm-item-lbl">Ulangi Permainan</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Kanvas Dunia 2.5D Penuh Layar -->
+    <main class="stage-wrap">
+      <canvas id="gameCanvas" aria-label="Pasar Loak Sidomulyo"></canvas>
+
+      <!-- Banner Misi Pemandu (muncul saat hari pertama agar pemain tidak bingung) -->
+      <div class="quest-banner hidden" id="questBanner"></div>
+
+      <!-- Kontrol Gabungan (D-Pad + Petunjuk Singkat + Tombol Tutup ✕) -->
+      <div class="touch-pad" id="touchPad">
+        <button class="pad-close-x" id="btnClosePad" title="Hapus / sembunyikan kontrol">✕</button>
+        <button class="pad-btn" data-dir="up" aria-label="Atas">▲</button>
+        <div class="pad-mid">
+          <button class="pad-btn" data-dir="left" aria-label="Kiri">◄</button>
+          <button class="pad-btn pad-act" id="btnPadAct" aria-label="Interaksi">E</button>
+          <button class="pad-btn" data-dir="right" aria-label="Kanan">►</button>
+        </div>
+        <button class="pad-btn" data-dir="down" aria-label="Bawah">▼</button>
+        <div class="pad-mini-hint">WASD / E / Klik</div>
+      </div>
+      <button class="pad-reopen-btn hidden" id="btnShowPad" title="Tampilkan kembali kontrol D-Pad">🎮</button>
+
+      <!-- Overlay Kartu & Dialog (tengah + kanan seperti referensi) -->
+      <div class="overlay hidden" id="overlay"></div>
+
+      <!-- Bar 5 Fase Waktu Mengambang di Bawah -->
+      <nav class="phase-dock" id="phaseDock"></nav>
+    </main>
+  </div>
+
+  <!-- Toast Notifikasi -->
+  <div class="toast" id="toast"></div>
+  <div class="ach-toast-host" id="achToastHost" aria-live="polite"></div>
+  <div class="update-toast hidden" id="updateToast" role="status" aria-live="polite"></div>
+
+  <!-- Popup Update Wajib (tidak bisa ditutup) -->
+  <div class="force-update-backdrop hidden" id="forceUpdateOverlay" role="alertdialog" aria-modal="true" aria-labelledby="forceUpdateTitle">
+    <div class="force-update-card">
+      <div class="force-update-head">
+        <h2 id="forceUpdateTitle">🔄 UPDATE BARU WAJIB DIMUAT</h2>
+      </div>
+      <div class="force-update-body">
+        <p>Game baru saja diperbarui! Silakan muat ulang halaman sekarang untuk melanjutkan bermain dan mendapatkan kompensasi update <b>+Rp30.000</b>.</p>
+        <button type="button" class="force-update-btn" id="btnForceReload">Muat Ulang Sekarang</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Supabase JS SDK v2 (Auth, PostgreSQL RLS, & Realtime) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <!-- Script: Data -> Art -> Engine -> DB -> World -> UI -->
+  <script src="js/data.js?v=58"></script>
+  <script src="js/art.js?v=58"></script>
+  <script src="js/engine.js?v=58"></script>
+  <script src="js/db.js?v=58"></script>
+  <script src="js/world.js?v=58"></script>
+  <script src="js/ui.js?v=58"></script>
+  <script src="js/ads.js?v=58"></script>
+</body>
+
+</html>
