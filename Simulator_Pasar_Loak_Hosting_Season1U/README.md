@@ -32,7 +32,7 @@ Logika dipisah menjadi 3 lapisan sesuai rekomendasi dokumen:
 - **`js/ui.js`**, **`index.html`**, **`style.css`** — Antarmuka HUD, sidebar, dan modal yang menghubungkan `Loak.World` dengan `Loak.Engine`.
 
 ## Dokumentasi Lengkap
-Lihat rincian seluruh fitur gameplay, mekanik simulasi, dan teknologi yang digunakan di **[FITUR_DAN_TEKNOLOGI.md](FITUR_DAN_TEKNOLOGI.md)**.
+Lihat rincian seluruh fitur gameplay, mekanik simulasi, dan teknologi yang digunakan di **[FITUR_DAN_TEKNOLOGI.md] (FITUR_DAN_TEKNOLOGI.md)**.
 
 ## Cara Menambah Barang atau Cerita Baru
 - **Tambah barang**: tambahkan 1 objek ke array `TEMPLATES` di `js/data.js`.
