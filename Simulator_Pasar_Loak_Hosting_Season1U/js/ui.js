@@ -170,11 +170,8 @@
       else if (station.type === "etalase") openEtalaseOverlay();
       else if (station.type === "kasir") openKasirOverlay();
       else if (station.type === "signpost") {
-        if ((Number(state.utang) || 0) <= 0 || state.season2TeaserUnlocked === true) {
-          openSeason2TeaserModal();
-        } else {
-          showToast("Lunasi utang Rp10.000.000 dulu agar bisa menyewa Ruko Antik di Pusat Kota!");
-        }
+        // Dibuka untuk umum agar semua pemain dapat melihat countdown & event tayang perdana Season 2
+        openSeason2TeaserModal();
       }
     },
     onTick: (dt) => {
@@ -462,8 +459,25 @@
       }
     }
 
+    // Badge Event Season 2 di kanan atas (muncul saat tayang perdana sudah live & belum ditonton 1x)
+    const s2LiveUnwatched = isSeason2PremiereLive() && !isSeason2TeaserWatched();
+    const s2Badge = $("season2Badge");
+    if (s2Badge) {
+      if (s2LiveUnwatched) {
+        s2Badge.textContent = "1";
+        s2Badge.classList.remove("hidden");
+      } else {
+        s2Badge.classList.add("hidden");
+      }
+    }
+    const mmS2Badge = $("mmBadgeSeason2");
+    if (mmS2Badge) {
+      mmS2Badge.textContent = "LIVE";
+      mmS2Badge.classList.toggle("hidden", !s2LiveUnwatched);
+    }
+
     // Sinkronisasi badge & info user pada dropdown menu HP
-    const totalReady = misiReady + achReady;
+    const totalReady = misiReady + achReady + (s2LiveUnwatched ? 1 : 0);
     const mmBadge = $("mobileMenuBadge");
     if (mmBadge) {
       if (totalReady > 0) {
@@ -555,6 +569,42 @@
     $("btnDebtGoKasir").onclick = () => openKasirOverlay();
   }
 
+  const S2_WATCHED_STORAGE_KEY = "loak_s2_teaser_watched_v1";
+  let s2CountdownTimer = null;
+  let s2AutoBroadcastTriggered = false;
+  let s2LiveWatcherTimer = null;
+
+  function getSeason2PremiereMs() {
+    // Target tayang perdana: 22 Desember pukul 17.00 WIB (UTC+7 = 10:00 UTC)
+    return Date.UTC(new Date().getFullYear(), 11, 22, 10, 0, 0);
+  }
+
+  function isSeason2PremiereLive() {
+    return Date.now() >= getSeason2PremiereMs();
+  }
+
+  function isSeason2TeaserWatched() {
+    if (state && state.season2TeaserWatched === true) return true;
+    try {
+      if (localStorage.getItem(S2_WATCHED_STORAGE_KEY) === "1") return true;
+    } catch (_) {}
+    return false;
+  }
+
+  function markSeason2TeaserWatched() {
+    if (state) state.season2TeaserWatched = true;
+    try { localStorage.setItem(S2_WATCHED_STORAGE_KEY, "1"); } catch (_) {}
+    E.saveGame(state, E.getActiveSlot(), { immediate: true });
+    renderTopBar();
+  }
+
+  function stopSeason2Countdown() {
+    if (s2CountdownTimer) {
+      clearInterval(s2CountdownTimer);
+      s2CountdownTimer = null;
+    }
+  }
+
   function pauseSeason2Video() {
     const vid = document.getElementById("s2TeaserVideo");
     if (vid && typeof vid.pause === "function") {
@@ -563,6 +613,7 @@
   }
 
   function closeStoryModal() {
+    stopSeason2Countdown();
     pauseSeason2Video();
     if (storyModalEl && storyModalEl.parentNode) {
       storyModalEl.parentNode.removeChild(storyModalEl);
@@ -572,22 +623,24 @@
     syncTouchPadVisibility();
   }
 
+  function formatSeason2Countdown(diffMs) {
+    const totalSec = Math.max(0, Math.floor(diffMs / 1000));
+    const hrs = Math.floor(totalSec / 3600);
+    const mins = Math.floor((totalSec % 3600) / 60);
+    const secs = totalSec % 60;
+    const pad = (n) => String(n).padStart(2, "0");
+    return { hrs, mins, secs, hrsStr: pad(hrs), minsStr: pad(mins), secsStr: pad(secs) };
+  }
+
   function getSeason2LiveBadgeText() {
-    const now = new Date();
-    // Target tayang live: 22 Desember pukul 17.00 WIB (UTC+7)
-    const targetYear = now.getFullYear();
-    const targetMs = Date.UTC(targetYear, 11, 22, 10, 0, 0); // 17:00 WIB = 10:00 UTC
-    const diffMs = targetMs - now.getTime();
+    const diffMs = getSeason2PremiereMs() - Date.now();
     if (diffMs <= 0) {
-      return "🔴 LIVE PREMIERE SEASON 2 • Tayang 22 Desember 17.00 WIB";
+      return isSeason2TeaserWatched()
+        ? "✅ SUDAH DITONTON • Batas 1× Penayangan"
+        : "🔴 LIVE PREMIERE • 1× Penayangan Saja";
     }
-    const totalMin = Math.ceil(diffMs / 60000);
-    const hrs = Math.floor(totalMin / 60);
-    const mins = totalMin % 60;
-    if (hrs < 48) {
-      return `🔴 LIVE PREMIERE • 22 Desember Pukul 17.00 WIB (${hrs}j ${mins}m lagi)`;
-    }
-    return "🔴 LIVE PREMIERE • 22 Desember Pukul 17.00 WIB";
+    const { hrs, mins } = formatSeason2Countdown(diffMs);
+    return `⏳ TAYANG 22 DES 17.00 WIB • ${hrs}j ${mins}m lagi`;
   }
 
   function openDartoSpoilerModal(message) {
@@ -629,9 +682,25 @@
     wrap.querySelector("#btnCloseDartoOk").onclick = closeFn;
   }
 
-  function openSeason2TeaserModal() {
+  function openSeason2TeaserModal({ forcePreviewVideo = false, autoPlay = false } = {}) {
     closeStoryModal();
-    const liveBadge = getSeason2LiveBadgeText();
+    const isLive = forcePreviewVideo || isSeason2PremiereLive();
+    const watched = !forcePreviewVideo && isSeason2TeaserWatched();
+    const liveBadge = forcePreviewVideo ? "🛠️ PREVIEW ADMIN • Teaser Season 2" : getSeason2LiveBadgeText();
+    const debtPaid = Boolean(state.utangLunas || (Number(state.utang) || 0) <= 0);
+    const modalKicker = debtPaid
+      ? "📜 SURAT RESMI • PASAR LOAK SIDOMULYO"
+      : "🎬 EVENT UMUM • PENAYANGAN PERDANA SEASON 2";
+    const modalTitle = debtPaid
+      ? "BEBAS UTANG — SURAT UNDANGAN KOTA"
+      : "TEASER SEASON 2 — TAYANG PERDANA";
+    const letterText = debtPaid
+      ? "Selamat! Nama baikmu di Pasar Loak Sidomulyo resmi bersih. Sebagai hadiah, aku sudah menahan kunci satu Ruko Antik di Pusat Kota—siapkan modal pindahanmu untuk membuka Season 2!"
+      : "Kabar besar untuk seluruh pedagang Pasar Loak Sidomulyo! Penayangan perdana cuplikan Ruko Antik Pusat Kota & Renovasi Rumah Impian dibuka untuk umum pada 22 Desember pukul 17.00 WIB (hanya 1× penayangan per pemain).";
+    const letterSeal = debtPaid ? "🏆 NAMA BAIK BERSIH" : "📣 EVENT TERBUKA UNTUK UMUM";
+    const initDiff = Math.max(0, getSeason2PremiereMs() - Date.now());
+    const initCd = formatSeason2Countdown(initDiff);
+
     const wrap = document.createElement("div");
     wrap.className = "story-modal-backdrop s2-backdrop";
     wrap.setAttribute("role", "dialog");
@@ -641,8 +710,8 @@
       <div class="s2-wood-modal">
         <div class="s2-wood-head">
           <div class="s2-head-left">
-            <span class="s2-head-kicker">📜 SURAT RESMI • PASAR LOAK SIDOMULYO</span>
-            <h2 class="s2-head-title" id="s2ModalTitle">BEBAS UTANG — SURAT UNDANGAN KOTA</h2>
+            <span class="s2-head-kicker">${modalKicker}</span>
+            <h2 class="s2-head-title" id="s2ModalTitle">${modalTitle}</h2>
           </div>
           <button type="button" class="s2-close-x" id="btnCloseS2X" aria-label="Tutup">✕</button>
         </div>
@@ -653,29 +722,53 @@
               <span class="s2-letter-sender">Pengepul Darto</span>
             </div>
             <div class="s2-letter-content">
-              <div class="s2-letter-seal">🏆 NAMA BAIK BERSIH</div>
-              <p class="s2-letter-text">
-                “Selamat! Nama baikmu di Pasar Loak Sidomulyo resmi bersih. Sebagai hadiah, aku sudah menahan kunci satu Ruko Antik di Pusat Kota—siapkan modal pindahanmu untuk membuka Season 2!”
-              </p>
+              <div class="s2-letter-seal">${letterSeal}</div>
+              <p class="s2-letter-text">“${letterText}”</p>
             </div>
           </div>
 
           <div class="s2-video-section">
             <div class="s2-video-header">
               <span class="s2-video-label">🎬 CUPLIKAN TEASER SEASON 2</span>
-              <span class="s2-live-pill">${esc(liveBadge)}</span>
+              <span class="s2-live-pill" id="s2LivePill">${esc(liveBadge)}</span>
             </div>
             <div class="s2-video-frame" id="s2VideoFrame">
-              <video id="s2TeaserVideo" class="s2-video" controls playsinline preload="metadata" poster="assets/market_bg.jpg">
-                <source src="./assets/teaser_season2.mp4" type="video/mp4" />
-                Browser kamu belum mendukung pemutar video HTML5.
-              </video>
-              <div class="s2-video-fallback hidden" id="s2VideoFallback">
-                <div class="s2-fallback-icon">🎞️🏙️</div>
-                <p class="s2-fallback-msg"><em>Video teaser sedang disiapkan — nantikan cuplikan Ruko Antik Pusat Kota di Season 2!</em></p>
-                <span class="s2-fallback-date">Jadwal Live: 22 Desember pukul 17.00 WIB</span>
-              </div>
+              ${
+                watched
+                  ? `<div class="s2-video-fallback s2-watched-lock">
+                      <div class="s2-fallback-icon">✅🎟️</div>
+                      <p class="s2-fallback-msg"><b>Penayangan Perdana Telah Ditonton</b><br><em>Video teaser Season 2 hanya dapat diputar 1 kali saja per pemain.</em></p>
+                      <span class="s2-fallback-date">Terima kasih sudah menyaksikan!</span>
+                    </div>`
+                  : !isLive
+                  ? `<div class="s2-video-fallback s2-countdown-box" id="s2CountdownBox">
+                      <div class="s2-fallback-icon">⏳🎬</div>
+                      <div class="s2-cd-title">Menuju Penayangan Perdana Season 2</div>
+                      <div class="s2-cd-grid" aria-live="polite">
+                        <div class="s2-cd-cell"><b id="s2CdHrs">${initCd.hrsStr}</b><span>JAM</span></div>
+                        <div class="s2-cd-sep">:</div>
+                        <div class="s2-cd-cell"><b id="s2CdMins">${initCd.minsStr}</b><span>MENIT</span></div>
+                        <div class="s2-cd-sep">:</div>
+                        <div class="s2-cd-cell"><b id="s2CdSecs">${initCd.secsStr}</b><span>DETIK</span></div>
+                      </div>
+                      <span class="s2-fallback-date">Live 22 Desember Pukul 17.00 WIB • 1× Penayangan</span>
+                    </div>`
+                  : `<video id="s2TeaserVideo" class="s2-video" controls playsinline preload="metadata" poster="assets/market_bg.jpg" controlsList="nodownload">
+                      <source src="./assets/teaser_season2.mp4" type="video/mp4" />
+                      Browser kamu belum mendukung pemutar video HTML5.
+                    </video>
+                    <div class="s2-video-fallback hidden" id="s2VideoFallback">
+                      <div class="s2-fallback-icon">🎞️🏙️</div>
+                      <p class="s2-fallback-msg"><em>Video teaser sedang disiapkan — nantikan cuplikan Ruko Antik Pusat Kota di Season 2!</em></p>
+                      <span class="s2-fallback-date">Jadwal Live: 22 Desember pukul 17.00 WIB • 1× Penayangan</span>
+                    </div>`
+              }
             </div>
+            ${
+              isLive && !watched && !forcePreviewVideo
+                ? `<div class="s2-one-time-note">⚠️ Perhatian: Penayangan perdana hanya dapat diputar <b>1 kali saja</b>.</div>`
+                : ""
+            }
           </div>
 
           <div class="s2-preview-grid">
@@ -703,7 +796,7 @@
           </div>
         </div>
         <div class="s2-wood-foot">
-          <button type="button" class="s2-cta-btn" id="btnS2LanjutModal">💰 Lanjut Kumpulkan Modal</button>
+          <button type="button" class="s2-cta-btn" id="btnS2LanjutModal">${debtPaid ? "💰 Lanjut Kumpulkan Modal" : "👍 Mengerti &amp; Lanjut Main"}</button>
         </div>
       </div>`;
 
@@ -711,6 +804,29 @@
     storyModalEl = wrap;
     storyModalOpen = true;
     syncTouchPadVisibility();
+
+    // Hitung mundur real-time jika belum masuk jadwal tayang perdana
+    if (!isLive && !watched) {
+      const tickCd = () => {
+        const diff = getSeason2PremiereMs() - Date.now();
+        if (diff <= 0) {
+          stopSeason2Countdown();
+          s2AutoBroadcastTriggered = true;
+          openSeason2TeaserModal({ autoPlay: true });
+          return;
+        }
+        const cd = formatSeason2Countdown(diff);
+        const h = wrap.querySelector("#s2CdHrs");
+        const m = wrap.querySelector("#s2CdMins");
+        const s = wrap.querySelector("#s2CdSecs");
+        const pill = wrap.querySelector("#s2LivePill");
+        if (h) h.textContent = cd.hrsStr;
+        if (m) m.textContent = cd.minsStr;
+        if (s) s.textContent = cd.secsStr;
+        if (pill) pill.textContent = `⏳ TAYANG 22 DES 17.00 WIB • ${cd.hrs}j ${cd.mins}m lagi`;
+      };
+      s2CountdownTimer = setInterval(tickCd, 1000);
+    }
 
     const vid = wrap.querySelector("#s2TeaserVideo");
     const fallback = wrap.querySelector("#s2VideoFallback");
@@ -722,6 +838,53 @@
       vid.addEventListener("error", showVideoFallback);
       const srcEl = vid.querySelector("source");
       if (srcEl) srcEl.addEventListener("error", showVideoFallback);
+
+      if (!forcePreviewVideo) {
+        vid.addEventListener("ended", () => {
+          markSeason2TeaserWatched();
+          const frame = wrap.querySelector("#s2VideoFrame");
+          const pill = wrap.querySelector("#s2LivePill");
+          if (pill) pill.textContent = "✅ SUDAH DITONTON • Batas 1× Penayangan";
+          if (frame) {
+            frame.innerHTML = `
+              <div class="s2-video-fallback s2-watched-lock">
+                <div class="s2-fallback-icon">✅🎟️</div>
+                <p class="s2-fallback-msg"><b>Penayangan Perdana Telah Ditonton</b><br><em>Video teaser Season 2 hanya dapat diputar 1 kali saja per pemain.</em></p>
+                <span class="s2-fallback-date">Terima kasih sudah menyaksikan!</span>
+              </div>`;
+          }
+          showToast("✅ Penayangan perdana Season 2 selesai ditonton (1× penayangan).");
+        });
+      }
+
+      // Tayang otomatis saat countdown habis untuk user yang sedang bermain
+      if (autoPlay && !watched) {
+        const tryAutoPlay = () => {
+          const playPromise = vid.play();
+          if (playPromise && typeof playPromise.catch === "function") {
+            playPromise.catch(() => {
+              // Jika browser memblokir autoplay bersuara, putar muted + tombol nyalakan suara
+              vid.muted = true;
+              vid.play().catch(() => {});
+              const frame = wrap.querySelector("#s2VideoFrame");
+              if (frame && !frame.querySelector("#btnS2Unmute")) {
+                const unmuteBtn = document.createElement("button");
+                unmuteBtn.type = "button";
+                unmuteBtn.id = "btnS2Unmute";
+                unmuteBtn.className = "s2-unmute-pill";
+                unmuteBtn.textContent = "🔊 Ketuk untuk menyalakan suara";
+                unmuteBtn.onclick = () => {
+                  vid.muted = false;
+                  vid.play().catch(() => {});
+                  unmuteBtn.remove();
+                };
+                frame.appendChild(unmuteBtn);
+              }
+            });
+          }
+        };
+        setTimeout(tryAutoPlay, 120);
+      }
     }
 
     const closeFn = () => closeStoryModal();
@@ -905,7 +1068,7 @@
     };
     wrap.querySelector("#admOpenTeaser").onclick = () => {
       ensureInGame();
-      openSeason2TeaserModal();
+      openSeason2TeaserModal({ forcePreviewVideo: true });
     };
     wrap.querySelector("#admResetFlags").onclick = () => {
       state.utang = debtTotal;
@@ -915,7 +1078,10 @@
       state.spoiler25Shown = false;
       state.debtPaidOffShown = false;
       state.season2TeaserUnlocked = false;
-      commit("🛠️ Admin: Utang & seluruh flag milestone direset.");
+      state.season2TeaserWatched = false;
+      s2AutoBroadcastTriggered = false;
+      try { localStorage.removeItem(S2_WATCHED_STORAGE_KEY); } catch (_) {}
+      commit("🛠️ Admin: Utang & seluruh flag milestone + status tonton direset.");
       openAdminTestModal();
     };
   }
@@ -3174,7 +3340,9 @@
     const hasGuestProg = (inGameSession || DB.isMeaningfulState?.(state)) && !DB.isAuthenticated();
 
     const statusBanner = !snap.configReady
-      ? `<div class="db-banner offline">⚠️ <b>Konfigurasi Supabase:</b> ${esc(snap.dbMessage)}</div>`
+      ? (window.location?.protocol === "file:"
+          ? ""
+          : `<div class="db-banner offline">⚠️ <b>Konfigurasi Supabase:</b> ${esc(snap.dbMessage)}</div>`)
       : hasGuestProg
       ? `<div class="db-banner">☁️ <b>Sinkronisasi Otomatis:</b> Progres yang sedang kamu mainkan di browser ini akan otomatis dipindahkan ke database Supabase setelah ${isReg ? "mendaftar" : "masuk"}!</div>`
       : `<div class="db-banner">☁️ <b>Cloud Database Supabase:</b> Seluruh akun, progres toko, dan saldo Diamond disimpan aman secara online lintas perangkat.</div>`;
@@ -3330,7 +3498,9 @@
     const accBanner = isAuth
       ? `<div class="db-banner">☁️ <b>@${esc(user.username)}</b> • ID: <b>${esc(user.player_id || "-")}</b> • 💎 <b>${(user.diamond ?? 0).toLocaleString("id-ID")} DM</b><br><span style="font-weight:600">Seluruh data toko &amp; progres tersimpan otomatis di Cloud Supabase.</span></div>`
       : !snap.configReady
-      ? `<div class="db-banner offline">⏳ <b>Status Cloud:</b> ${esc(snap.dbMessage)}</div>`
+      ? (window.location?.protocol === "file:"
+          ? ""
+          : `<div class="db-banner offline">⏳ <b>Status Cloud:</b> ${esc(snap.dbMessage)}</div>`)
       : `<div class="db-banner offline">🔑 <b>Belum Login:</b> Masuk atau Daftar akun Supabase agar progres toko &amp; saldo Diamond tersimpan online di database.</div>`;
 
     showOverlay(`
@@ -4423,12 +4593,84 @@
     };
   }
   $("btnHelp").onclick = () => openTutorialOverlay(0);
+  function openGuestSaveWarningModal() {
+    closeStoryModal();
+    const wrap = document.createElement("div");
+    wrap.className = "story-modal-backdrop darto-backdrop";
+    wrap.setAttribute("role", "dialog");
+    wrap.setAttribute("aria-modal", "true");
+    wrap.setAttribute("aria-labelledby", "guestSaveWarnTitle");
+    wrap.innerHTML = `
+      <div class="darto-dialog-card">
+        <div class="darto-dialog-head">
+          <div class="darto-head-title" id="guestSaveWarnTitle">💾 SIMPAN DATA &amp; LOGIN AKUN</div>
+          <button type="button" class="s2-close-x" id="btnCloseGuestWarnX" aria-label="Tutup">✕ Tutup</button>
+        </div>
+        <div class="s2-parchment-body" style="gap:10px">
+          <div class="darto-badge" style="align-self:flex-start">⚠️ Peringatan Mode Tamu</div>
+          <p class="darto-speech-txt" style="margin:0">
+            Jika kamu belum login ke akun terlebih dahulu, <b>data permainan berisiko hilang saat game di-update</b> atau cache browser dibersihkan.
+          </p>
+          <p class="darto-speech-txt" style="margin:0;color:#5c3416;font-size:0.86rem">
+            Disarankan untuk <b>Login / Daftar akun</b> terlebih dahulu agar seluruh progres toko, barang, dan saldo Diamond tersimpan aman di Cloud Supabase!
+          </p>
+        </div>
+        <div class="s2-wood-foot" style="gap:8px;flex-wrap:wrap">
+          <button type="button" class="s2-cta-btn" id="btnGuestWarnLogin" style="flex:1;min-width:170px">🔑 Login / Daftar Akun</button>
+          <button type="button" class="adm-btn" id="btnGuestWarnSkip" style="padding:10px 14px">Lanjut Tanpa Login</button>
+        </div>
+      </div>`;
+
+    document.body.appendChild(wrap);
+    storyModalEl = wrap;
+    storyModalOpen = true;
+    syncTouchPadVisibility();
+
+    wrap.addEventListener("click", (e) => {
+      if (e.target === wrap) closeStoryModal();
+    });
+    wrap.querySelector("#btnCloseGuestWarnX").onclick = closeStoryModal;
+    wrap.querySelector("#btnGuestWarnLogin").onclick = () => {
+      closeStoryModal();
+      openAuthOverlay("login", { returnTo: "game" });
+    };
+    wrap.querySelector("#btnGuestWarnSkip").onclick = () => {
+      closeStoryModal();
+      openSlotsOverlay({ mode: "save", fromMenu: false });
+    };
+  }
+
   $("btnSlots").onclick = async () => {
+    if (!DB?.isAuthenticated?.()) {
+      openGuestSaveWarningModal();
+      return;
+    }
     await E.saveGame(state, E.getActiveSlot(), { immediate: true });
     openSlotsOverlay({ mode: "save", fromMenu: false });
   };
+  function startSeason2LiveWatcher() {
+    if (s2LiveWatcherTimer) return;
+    const check = () => {
+      if (!inGameSession || s2AutoBroadcastTriggered) return;
+      if (!isSeason2PremiereLive()) return;
+      if (isSeason2TeaserWatched()) {
+        s2AutoBroadcastTriggered = true;
+        return;
+      }
+      // Jangan memotong dialog story yang sudah terbuka (modal teaser punya timer transisi sendiri)
+      if (storyModalOpen) return;
+      s2AutoBroadcastTriggered = true;
+      renderTopBar();
+      showToast("🔴 Tayang Perdana Season 2 dimulai sekarang!");
+      openSeason2TeaserModal({ autoPlay: true });
+    };
+    s2LiveWatcherTimer = setInterval(check, 1000);
+  }
+  startSeason2LiveWatcher();
+
   $("btnTren").onclick = openTrenOverlay;
   $("btnKatalog").onclick = () => openKatalogOverlay("katalog");
+  if ($("btnSeason2Event")) $("btnSeason2Event").onclick = () => openSeason2TeaserModal();
   if (isLocalAdminAllowed) {
     if ($("btnAdminTest")) {
       $("btnAdminTest").classList.remove("hidden");

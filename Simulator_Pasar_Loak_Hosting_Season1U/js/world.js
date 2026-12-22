@@ -426,6 +426,13 @@ window.Loak.World = (() => {
         // Papan Penunjuk Arah Pusat Kota di ujung kanan map (tidak menghalangi jalan)
         if (s.type === "signpost") {
           const unlocked = Boolean(state.season2TeaserUnlocked || (state.utang ?? 1) <= 0);
+          const nowMs = Date.now();
+          const premiereMs = Date.UTC(new Date().getFullYear(), 11, 22, 10, 0, 0); // 22 Des 17.00 WIB
+          const isLiveNow = nowMs >= premiereMs;
+          const remHours = Math.max(0, Math.ceil((premiereMs - nowMs) / 3600000));
+          const subLabel = isLiveNow
+            ? (state.season2TeaserWatched ? "(Selesai Ditonton)" : "(Live • 1× Putar)")
+            : `(${remHours}j lagi)`;
           ctx.save();
           // Penanda lembut di tepi jalan
           ctx.fillStyle = isNear ? "rgba(242, 208, 150, 0.42)" : "rgba(251, 245, 232, 0.14)";
@@ -516,10 +523,10 @@ window.Loak.World = (() => {
           ctx.fillStyle = unlocked ? "#2b1606" : "#4a3e33";
           ctx.font = "bold 11.5px Segoe UI, sans-serif";
           ctx.textAlign = "center";
-          ctx.fillText(unlocked ? "🏙️ Info Kota" : "🔒 Pusat Kota", sx + 3, lblY + 17, 108);
-          ctx.fillStyle = unlocked ? "#b45309" : "#6e5a44";
+          ctx.fillText(isLiveNow ? "🏙️ Info Kota" : "🎬 Teaser S2", sx + 3, lblY + 17, 108);
+          ctx.fillStyle = isLiveNow ? "#b45309" : "#92400e";
           ctx.font = "bold 9.5px Segoe UI, sans-serif";
-          ctx.fillText(unlocked ? "(Season 2)" : "(Terkunci)", sx + 3, lblY + 30.5, 108);
+          ctx.fillText(subLabel, sx + 3, lblY + 30.5, 108);
 
           // Prompt interaksi [E] saat dekat
           if (isNear && !isPaused()) {
@@ -530,7 +537,7 @@ window.Loak.World = (() => {
             ctx.fill();
             ctx.fillStyle = "#f9dc9c";
             ctx.font = "bold 11px Segoe UI, sans-serif";
-            ctx.fillText(unlocked ? "[E] Info Kota S2" : "[E] Cek Papan", sx, lblY - 14 + bounce, 124);
+            ctx.fillText("[E] Info Kota S2", sx, lblY - 14 + bounce, 124);
           }
 
           ctx.restore();

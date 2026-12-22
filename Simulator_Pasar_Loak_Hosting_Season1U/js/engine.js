@@ -59,6 +59,7 @@ window.Loak.Engine = (() => {
       spoiler25Shown: false,
       debtPaidOffShown: false,
       season2TeaserUnlocked: false,
+      season2TeaserWatched: false,
       hariTanpaCicil: 0,
       cicilanPeriodeIni: 0,
       gagalCicilan: 0,
@@ -2042,6 +2043,7 @@ window.Loak.Engine = (() => {
     if (typeof parsed.spoiler25Shown !== "boolean") parsed.spoiler25Shown = false;
     if (typeof parsed.debtPaidOffShown !== "boolean") parsed.debtPaidOffShown = false;
     if (typeof parsed.season2TeaserUnlocked !== "boolean") parsed.season2TeaserUnlocked = false;
+    if (typeof parsed.season2TeaserWatched !== "boolean") parsed.season2TeaserWatched = false;
     parsed.statusAkhir = null; // Season 1 terus berlanjut tanpa layar Win/Game Over
     if (parsed.pasar && typeof parsed.pasar.tutupMalam !== "boolean") parsed.pasar.tutupMalam = false;
     parsed.upgrades = { energi: 0, etalase: 0, stok: 0, inspeksi: 0, bengkel: 0, lampu_tenda: 0, lidah_emas: 0, ...(parsed.upgrades || {}) };
