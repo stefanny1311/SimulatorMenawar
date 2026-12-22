@@ -1218,6 +1218,7 @@
 
   function canAccessStage2() {
     if (isLocalAdminAllowed && isAdminSession) return true;
+    if (!hasValidAccountSession()) return false;
     const debtPaid = Boolean(state?.utangLunas || (Number(state?.utang) || 0) <= 0);
     return isSeason2PremiereLive() && isSeason2TeaserWatched() && debtPaid;
   }
@@ -1338,9 +1339,12 @@
   ];
   let st2ActiveNpcChatId = null;
   let st2NpcChatTimer = null;
-  let st2PlayerX = 50; // persen (6..94)
+  let st2PlayerX = 50; // persen (5..95)
+  let st2TargetX = null; // target jalan halus saat klik/tap jalan
+  let st2PendingStation = null;
   let st2PlayerFacing = 1;
   let st2MoveDir = 0; // -1 | 0 | 1
+  let st2LastRenderedX = -1;
   let st2LoopId = null;
   let st2KeysBound = false;
   let st2KeyState = { left: false, right: false };
@@ -1363,7 +1367,11 @@
     if (!stage2SceneEl) return;
     const pl = stage2SceneEl.querySelector("#st2PlayerChar");
     if (pl) {
-      pl.style.left = `${st2PlayerX}%`;
+      const rx = Math.round(st2PlayerX * 100) / 100;
+      if (rx !== st2LastRenderedX) {
+        pl.style.left = `${rx}%`;
+        st2LastRenderedX = rx;
+      }
       pl.classList.toggle("is-flip", st2PlayerFacing < 0);
       pl.classList.toggle("is-walk", st2MoveDir !== 0);
     }
@@ -1379,6 +1387,14 @@
     }
   }
 
+  function handleSt2Blur() {
+    st2KeyState.left = false;
+    st2KeyState.right = false;
+    st2TargetX = null;
+    st2PendingStation = null;
+    st2MoveDir = 0;
+  }
+
   function interactSt2Station(st) {
     if (!st) return;
     if (st.id === "back_market") exitStage2Scene();
@@ -1391,8 +1407,8 @@
   function handleSt2KeyDown(e) {
     if (!stage2SceneEl || storyModalOpen) return;
     const k = e.key.toLowerCase();
-    if (k === "a" || k === "arrowleft") { st2KeyState.left = true; e.preventDefault(); }
-    else if (k === "d" || k === "arrowright") { st2KeyState.right = true; e.preventDefault(); }
+    if (k === "a" || k === "arrowleft") { st2KeyState.left = true; st2TargetX = null; st2PendingStation = null; e.preventDefault(); }
+    else if (k === "d" || k === "arrowright") { st2KeyState.right = true; st2TargetX = null; st2PendingStation = null; e.preventDefault(); }
     else if (k === "e") {
       const near = getNearestSt2Station();
       if (near) {
@@ -1412,6 +1428,7 @@
     if (!st2KeysBound) {
       window.addEventListener("keydown", handleSt2KeyDown);
       window.addEventListener("keyup", handleSt2KeyUp);
+      window.addEventListener("blur", handleSt2Blur);
       st2KeysBound = true;
     }
     if (st2LoopId) return;
@@ -1424,25 +1441,48 @@
         let dir = 0;
         if (st2KeyState.left) dir -= 1;
         if (st2KeyState.right) dir += 1;
-        st2MoveDir = dir;
         if (dir !== 0) {
+          st2TargetX = null;
+          st2PendingStation = null;
+          st2MoveDir = dir;
           st2PlayerFacing = dir;
-          st2PlayerX = Math.max(5, Math.min(95, st2PlayerX + dir * 26 * dt));
-        }
-        // Gerak otomatis 4 NPC mewah bolak-balik di jalan batu
-        for (const n of ST2_LUXURY_NPCS) {
-          n.x += n.dir * n.speed * dt;
-          if (n.x >= n.maxX) { n.x = n.maxX; n.dir = -1; }
-          else if (n.x <= n.minX) { n.x = n.minX; n.dir = 1; }
-          const nEl = stage2SceneEl.querySelector(`[data-st2-npc="${n.id}"]`);
-          if (nEl) {
-            nEl.style.left = `${n.x}%`;
-            nEl.classList.toggle("is-flip", n.dir < 0);
-            const showBubble = st2ActiveNpcChatId === n.id || Math.abs(st2PlayerX - n.x) < 7.5;
-            nEl.classList.toggle("show-bubble", showBubble);
+          st2PlayerX = Math.max(5, Math.min(95, st2PlayerX + dir * 24 * dt));
+        } else if (st2TargetX !== null) {
+          const diff = st2TargetX - st2PlayerX;
+          const step = 26 * dt;
+          if (Math.abs(diff) <= step + 0.15) {
+            st2PlayerX = st2TargetX;
+            st2TargetX = null;
+            st2MoveDir = 0;
+            const st = st2PendingStation;
+            st2PendingStation = null;
+            if (st) interactSt2Station(st);
+          } else {
+            const sDir = diff > 0 ? 1 : -1;
+            st2MoveDir = sDir;
+            st2PlayerFacing = sDir;
+            st2PlayerX = Math.max(5, Math.min(95, st2PlayerX + sDir * step));
           }
+        } else {
+          st2MoveDir = 0;
         }
         updateSt2PlayerDOM();
+      } else if (st2MoveDir !== 0) {
+        st2MoveDir = 0;
+        updateSt2PlayerDOM();
+      }
+      // 4 NPC mewah tetap berjalan santai di latar belakang meski panel/modal sedang terbuka
+      for (const n of ST2_LUXURY_NPCS) {
+        n.x += n.dir * n.speed * dt;
+        if (n.x >= n.maxX) { n.x = n.maxX; n.dir = -1; }
+        else if (n.x <= n.minX) { n.x = n.minX; n.dir = 1; }
+        const nEl = stage2SceneEl.querySelector(`[data-st2-npc="${n.id}"]`);
+        if (nEl) {
+          nEl.style.left = `${Math.round(n.x * 100) / 100}%`;
+          nEl.classList.toggle("is-flip", n.dir < 0);
+          const showBubble = !storyModalOpen && (st2ActiveNpcChatId === n.id || Math.abs(st2PlayerX - n.x) < 7.5);
+          nEl.classList.toggle("show-bubble", showBubble);
+        }
       }
       st2LoopId = requestAnimationFrame(tick);
     };
@@ -1454,12 +1494,12 @@
       cancelAnimationFrame(st2LoopId);
       st2LoopId = null;
     }
-    st2KeyState.left = false;
-    st2KeyState.right = false;
-    st2MoveDir = 0;
+    handleSt2Blur();
+    st2LastRenderedX = -1;
     if (st2KeysBound) {
       window.removeEventListener("keydown", handleSt2KeyDown);
       window.removeEventListener("keyup", handleSt2KeyUp);
+      window.removeEventListener("blur", handleSt2Blur);
       st2KeysBound = false;
     }
   }
@@ -1547,10 +1587,12 @@
         e.stopPropagation();
         const st = ST2_STATIONS.find((x) => x.id === el.dataset.st2Stop);
         if (!st) return;
-        st2PlayerFacing = st.x >= st2PlayerX ? 1 : -1;
-        st2PlayerX = st.x;
-        updateSt2PlayerDOM();
-        interactSt2Station(st);
+        if (Math.abs(st2PlayerX - st.x) < 10) {
+          interactSt2Station(st);
+        } else {
+          st2TargetX = st.x;
+          st2PendingStation = st;
+        }
       };
     });
 
@@ -1558,10 +1600,9 @@
     if (street) {
       street.onclick = (e) => {
         const rect = street.getBoundingClientRect();
-        const pct = Math.max(6, Math.min(94, ((e.clientX - rect.left) / Math.max(1, rect.width)) * 100));
-        st2PlayerFacing = pct >= st2PlayerX ? 1 : -1;
-        st2PlayerX = pct;
-        updateSt2PlayerDOM();
+        const pct = Math.max(5, Math.min(95, ((e.clientX - rect.left) / Math.max(1, rect.width)) * 100));
+        st2PendingStation = null;
+        st2TargetX = pct;
       };
     }
 
@@ -2011,6 +2052,9 @@
   }
 
   function getStage2LockReason() {
+    if (!hasValidAccountSession()) {
+      return "🔒 Wajib Login akun Google / Supabase terlebih dahulu untuk mengakses Stage 2 & Stage 3!";
+    }
     if (!isSeason2PremiereLive()) {
       return "⏳ Stage 2 baru dapat diakses setelah penayangan perdana (22 Desember 17.00 WIB).";
     }
@@ -4503,7 +4547,17 @@
     return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }
 
+  function hasValidAccountSession() {
+    if (isLocalAdminAllowed && isAdminSession) return true;
+    return Boolean(DB?.isAuthenticated?.());
+  }
+
   function enterGame(newState, { isNew = false, slotNum = E.getActiveSlot() } = {}) {
+    if (!hasValidAccountSession()) {
+      showToast("🔒 Wajib Login akun terlebih dahulu untuk bermain!");
+      openMainMenuOverlay();
+      return;
+    }
     state = newState;
     E.ensureDiamond(state);
     lastShownMinute = -1;
@@ -4838,10 +4892,18 @@
                   </button>`
                 : ""
             }
-            <button class="choice-btn" id="btnMenuNew">
-              ✨ ${isAuth ? "Mulai Game Baru di Cloud" : "Coba Main Tanpa Login (Mode Tamu)"}
-              <span class="choice-sub">${isAuth ? "Pilih slot untuk memulai dari Hari #1" : "Bisa disinkronkan ke akun Supabase kapan saja saat Login"}</span>
+            <button class="choice-btn" id="btnMenuNew" ${!isAuth ? "disabled" : ""}>
+              ✨ Mulai Game Baru di Cloud
+              <span class="choice-sub">${isAuth ? "Pilih slot untuk memulai dari Hari #1" : "Wajib login akun Supabase terlebih dahulu"}</span>
             </button>
+            ${
+              !isAuth
+                ? `<button class="choice-btn primary" id="btnMenuGoogle">
+                    🔐 Masuk dengan Google
+                    <span class="choice-sub">Login aman tanpa Mode Tamu — progres tersimpan di Supabase</span>
+                  </button>`
+                : ""
+            }
             ${
               isLocalAdminAllowed
                 ? `<button class="choice-btn" id="btnMenuAdminTest">
@@ -4880,9 +4942,16 @@
       if (isAuth) {
         openSlotsOverlay({ mode: "new", fromMenu: true });
       } else {
-        enterGame(E.startNewInSlot(1), { isNew: true, slotNum: 1 });
+        showToast("🔒 Mode Tamu dinonaktifkan. Silakan Login akun terlebih dahulu!");
+        openAuthOverlay("login", { returnTo: "menu" });
       }
     };
+    if ($("btnMenuGoogle")) {
+      $("btnMenuGoogle").onclick = async () => {
+        const res = await DB.loginWithGoogle();
+        if (!res.ok) showToast(res.pesan || "Gagal memulai login Google.");
+      };
+    }
     if ($("btnMenuAdminTest")) {
       $("btnMenuAdminTest").onclick = () => {
         isAdminSession = true;

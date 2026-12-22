@@ -31,6 +31,17 @@ window.Loak.DB = (() => {
   let saveTimer = null;
   let pendingPayload = null; // { userId, slot, stateClone }
   let activeSavePromise = null;
+  const rpcInFlight = new Set();
+  const rpcLastCall = {};
+
+  function canCallRpc(name, cooldownMs = 800) {
+    if (rpcInFlight.has(name)) return { ok: false, pesan: "Permintaan sebelumnya masih diproses..." };
+    const now = Date.now();
+    if (rpcLastCall[name] && now - rpcLastCall[name] < cooldownMs) {
+      return { ok: false, pesan: "Terlalu cepat! Tunggu sebentar sebelum mencoba lagi." };
+    }
+    return { ok: true };
+  }
 
   function emptySlots() {
     return [1, 2, 3].map((slot) => ({ slot, empty: true, summary: null }));
@@ -962,8 +973,27 @@ window.Loak.DB = (() => {
     return { ok: true, pesan: "Berhasil keluar dari akun Supabase." };
   }
 
+  async function loginWithGoogle() {
+    await init();
+    if (!supabase || !configReady) {
+      return { ok: false, pesan: dbMessage || "Supabase belum dikonfigurasi." };
+    }
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: window.location.origin + window.location.pathname },
+    });
+    if (error) return { ok: false, pesan: error.message || "Gagal memulai login Google." };
+    return { ok: true, data };
+  }
+
   function isAuthenticated() {
-    return Boolean(authUser && profileRow && profileRow.id);
+    return Boolean(
+      authUser &&
+      authUser.email &&
+      authUser.is_anonymous !== true &&
+      profileRow &&
+      profileRow.id
+    );
   }
 
   function getSlots() {
@@ -1154,13 +1184,26 @@ window.Loak.DB = (() => {
     if (!isAuthenticated()) {
       return { ok: false, pesan: "Silakan Login terlebih dahulu untuk menggunakan Diamond." };
     }
-    const n = Math.trunc(Number(delta) || 0);
+    const n = Math.trunc(Number(delta));
+    if (!Number.isFinite(n)) return { ok: false, pesan: "Nominal Diamond tidak valid." };
     if (n === 0) return { ok: true, diamond: profileRow.diamond };
 
-    const { data, error } = await supabase.rpc("adjust_my_diamond", {
-      p_delta: n,
-      p_reason: reason,
-    });
+    const gate = canCallRpc("adjust_my_diamond", 700);
+    if (!gate.ok) return gate;
+
+    rpcInFlight.add("adjust_my_diamond");
+    rpcLastCall["adjust_my_diamond"] = Date.now();
+    let data, error;
+    try {
+      const resp = await supabase.rpc("adjust_my_diamond", {
+        p_delta: n,
+        p_reason: String(reason || "").slice(0, 80),
+      });
+      data = resp.data;
+      error = resp.error;
+    } finally {
+      rpcInFlight.delete("adjust_my_diamond");
+    }
 
     if (error) {
       return {
@@ -1192,9 +1235,21 @@ window.Loak.DB = (() => {
       return { ok: false, pesan: "Masukkan kode redeem terlebih dahulu." };
     }
 
-    const { data, error } = await supabase.rpc("redeem_diamond_code", {
-      p_code: code,
-    });
+    const gate = canCallRpc("redeem_diamond_code", 1200);
+    if (!gate.ok) return gate;
+
+    rpcInFlight.add("redeem_diamond_code");
+    rpcLastCall["redeem_diamond_code"] = Date.now();
+    let data, error;
+    try {
+      const resp = await supabase.rpc("redeem_diamond_code", {
+        p_code: code,
+      });
+      data = resp.data;
+      error = resp.error;
+    } finally {
+      rpcInFlight.delete("redeem_diamond_code");
+    }
 
     if (error) {
       return { ok: false, pesan: error.message || "Gagal memproses kode redeem di server." };
@@ -1276,11 +1331,12 @@ window.Loak.DB = (() => {
     }
   });
 
-  return {
+  return Object.freeze({
     init,
     checkStatus,
     register,
     login,
+    loginWithGoogle,
     logout,
     isAuthenticated,
     getUser,
@@ -1300,5 +1356,5 @@ window.Loak.DB = (() => {
     isMeaningfulState,
     onChange,
     onDiamondChange,
-  };
+  });
 })();

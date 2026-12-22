@@ -10,6 +10,7 @@ window.Loak = window.Loak || {};
 
 window.Loak.World = (() => {
   const WORLD_W = 2820;
+  const IS_CHRISTMAS = new Date().getMonth() === 11;
 
   const STATIONS = [
     { id: "pasar_subuh",   type: "sumber",   label: "Pasar Subuh",    sub: "Berburu (⚡1)",   x: 260,  tarp: "#3b6e8c", stripe: "#f5ebd6", icon: "🌅", npcStyle: "seller" },
@@ -733,6 +734,13 @@ window.Loak.World = (() => {
           ctx.textAlign = "center";
           ctx.fillText(open ? "● BUKA" : "● TUTUP", left + stallW - 34, tableY + 41.5);
 
+          // Dekorasi Natal pada Etalase Kamu (khusus Desember)
+          if (IS_CHRISTMAS) {
+            drawChristmasGarland(left - 2, roofY + 21, left + stallW + 2, 13, true, true, false);
+            drawPoinsettiaPot(left - 14, curbY + 2);
+            drawPoinsettiaPot(left + stallW + 14, curbY + 2);
+          }
+
           // Notif tawaran pembeli
           if (state.sore.tawaranPending.length > 0) {
             const by = Math.sin(time * 6) * 3;
@@ -804,7 +812,167 @@ window.Loak.World = (() => {
           ctx.font = "bold 11.5px Segoe UI, sans-serif";
           ctx.fillText(`[E] Buka ${labelTxt}`, sx, signY - 17.5 + bounce, 140);
         }
+
+        // Dekorasi Natal (Garland, Pita Merah, Lampu Hangat, Kaos Kaki & Poinsettia) di tiap lapak
+        if (IS_CHRISTMAS && s.id !== "etalase") {
+          drawChristmasGarland(sx - 98, signY + 62, sx + 98, 12, true, true, s.id === "pasar_subuh" || s.id === "garage_sale");
+          if (s.id === "pasar_subuh" || s.id === "gudang_pailit" || s.id === "pengepul") {
+            drawPoinsettiaPot(sx - 92, curbY + 4);
+          }
+        }
       }
+    }
+
+    function drawChristmasBow(bx, by, sc = 1) {
+      ctx.save();
+      ctx.translate(bx, by);
+      ctx.scale(sc, sc);
+      ctx.strokeStyle = "#4c0e0e";
+      ctx.lineWidth = 1.2;
+      ctx.fillStyle = "#c82323";
+      // Ekor pita
+      ctx.beginPath();
+      ctx.moveTo(-2, 2); ctx.lineTo(-7, 13); ctx.lineTo(-2, 10); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(2, 2); ctx.lineTo(7, 13); ctx.lineTo(2, 10); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      // Sayap kiri & kanan
+      ctx.beginPath();
+      ctx.ellipse(-6, 0, 6.2, 4.2, -0.22, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(6, 0, 6.2, 4.2, 0.22, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+      // Simpul tengah
+      ctx.fillStyle = "#e03535";
+      ctx.beginPath();
+      ctx.arc(0, 0, 3.2, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawChristmasStocking(x, y) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.strokeStyle = "#3b1d12";
+      ctx.lineWidth = 1.2;
+      ctx.fillStyle = "#c82828";
+      ctx.beginPath();
+      ctx.roundRect(-4.5, 2, 9, 13, 2);
+      ctx.fill(); ctx.stroke();
+      ctx.beginPath();
+      ctx.roundRect(-4.5, 11, 13.5, 6.5, 3);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#fdf8ef";
+      ctx.beginPath();
+      ctx.roundRect(-5.5, 0, 11, 4.5, 2);
+      ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawPoinsettiaPot(x, y) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.strokeStyle = "#3b2314";
+      ctx.lineWidth = 1.3;
+      // Pot terakota
+      ctx.fillStyle = "#b45a36";
+      ctx.beginPath();
+      ctx.moveTo(-8, -11); ctx.lineTo(8, -11); ctx.lineTo(6, 0); ctx.lineTo(-6, 0); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#c96a42";
+      ctx.fillRect(-9.5, -14, 19, 4);
+      ctx.strokeRect(-9.5, -14, 19, 4);
+      // Daun hijau
+      ctx.fillStyle = "#2d6a41";
+      for (const ang of [-1.0, -0.35, 0.35, 1.0]) {
+        ctx.save();
+        ctx.translate(0, -16);
+        ctx.rotate(ang);
+        ctx.beginPath();
+        ctx.ellipse(0, -6, 4.2, 7.2, 0, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+        ctx.restore();
+      }
+      // Kelopak merah poinsettia
+      ctx.fillStyle = "#c92a2a";
+      for (const ang of [-0.7, 0, 0.7, 1.5, -1.5]) {
+        ctx.save();
+        ctx.translate(0, -18);
+        ctx.rotate(ang);
+        ctx.beginPath();
+        ctx.ellipse(0, -4.5, 3, 5.5, 0, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+        ctx.restore();
+      }
+      ctx.fillStyle = "#fde047";
+      ctx.beginPath();
+      ctx.arc(0, -18, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawChristmasGarland(x1, y, x2, sag, withLights, withBows, withStockings) {
+      const mx = (x1 + x2) / 2;
+      const my = y + sag;
+      ctx.save();
+      // Daun pinus hijau berlapis
+      ctx.lineCap = "round";
+      ctx.strokeStyle = "#1c4028";
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(x1, y);
+      ctx.quadraticCurveTo(mx, my, x2, y);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#2f6b41";
+      ctx.lineWidth = 6.5;
+      ctx.beginPath();
+      ctx.moveTo(x1, y);
+      ctx.quadraticCurveTo(mx, my - 1, x2, y);
+      ctx.stroke();
+
+      // Lampu peri kuning hangat & bola ornamen kecil
+      if (withLights) {
+        const count = 9;
+        for (let i = 1; i < count; i++) {
+          const t = i / count;
+          const u = 1 - t;
+          const px = u * u * x1 + 2 * u * t * mx + t * t * x2;
+          const py = u * u * y + 2 * u * t * my + t * t * y;
+          const twinkle = 0.65 + 0.35 * Math.sin(time * 4 + i * 1.4);
+          if (i % 2 === 0) {
+            ctx.fillStyle = `rgba(255, 224, 130, ${0.42 * twinkle})`;
+            ctx.beginPath();
+            ctx.arc(px, py + 5, 6.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = "#fff3b0";
+            ctx.beginPath();
+            ctx.arc(px, py + 5, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            ctx.fillStyle = i % 3 === 0 ? "#d63333" : "#f0b429";
+            ctx.strokeStyle = "#3b1d12";
+            ctx.lineWidth = 0.8;
+            ctx.beginPath();
+            ctx.arc(px, py + 6, 3.3, 0, Math.PI * 2);
+            ctx.fill(); ctx.stroke();
+          }
+        }
+      }
+
+      if (withStockings) {
+        drawChristmasStocking(x1 + 12, y + 6);
+        drawChristmasStocking(x2 - 12, y + 6);
+      }
+
+      if (withBows) {
+        drawChristmasBow(x1 + 4, y + 1, 0.85);
+        drawChristmasBow(mx, y + sag * 0.52, 0.95);
+        drawChristmasBow(x2 - 4, y + 1, 0.85);
+      }
+      ctx.restore();
     }
 
     function drawBust(x, y, pal, bob) {
@@ -932,22 +1100,41 @@ window.Loak.World = (() => {
       ctx.arc(5, -56.5 - bob, 2.2, 0.1, Math.PI - 0.1);
       ctx.stroke();
 
-      // Topi / Peci / Kerudung
-      ctx.fillStyle = pal.hat || "#8a4b20";
-      if (pal.isPeci) {
+      // Topi / Peci / Kerudung (Topi Santa di bulan Desember untuk pemain & sebagian NPC)
+      if (IS_CHRISTMAS && (isPlayer || !pal.isKerudung)) {
+        ctx.fillStyle = "#c92a2a";
         ctx.beginPath();
-        ctx.roundRect(-11, -74 - bob, 22, 10, [4, 4, 1, 1]);
+        ctx.moveTo(-11.5, -63 - bob);
+        ctx.quadraticCurveTo(-4, -84 - bob, 11, -70 - bob);
+        ctx.lineTo(11.5, -63 - bob);
+        ctx.closePath();
         ctx.fill(); ctx.stroke();
-      } else if (pal.isKerudung) {
+        // Lis bulu putih
+        ctx.fillStyle = "#fffdf8";
         ctx.beginPath();
-        ctx.arc(-1, -61 - bob, 12.5, Math.PI * 0.75, Math.PI * 2.15);
+        ctx.roundRect(-12.5, -66.5 - bob, 25, 5.2, 3);
+        ctx.fill(); ctx.stroke();
+        // Pom-pom putih
+        ctx.beginPath();
+        ctx.arc(11.5, -69.5 - bob, 3.8, 0, Math.PI * 2);
         ctx.fill(); ctx.stroke();
       } else {
-        ctx.beginPath();
-        ctx.arc(0, -63 - bob, 12, Math.PI, 0);
-        ctx.fill(); ctx.stroke();
-        ctx.fillRect(-9, -64.5 - bob, 24, 3.8);
-        ctx.strokeRect(-9, -64.5 - bob, 24, 3.8);
+        ctx.fillStyle = pal.hat || "#8a4b20";
+        if (pal.isPeci) {
+          ctx.beginPath();
+          ctx.roundRect(-11, -74 - bob, 22, 10, [4, 4, 1, 1]);
+          ctx.fill(); ctx.stroke();
+        } else if (pal.isKerudung) {
+          ctx.beginPath();
+          ctx.arc(-1, -61 - bob, 12.5, Math.PI * 0.75, Math.PI * 2.15);
+          ctx.fill(); ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.arc(0, -63 - bob, 12, Math.PI, 0);
+          ctx.fill(); ctx.stroke();
+          ctx.fillRect(-9, -64.5 - bob, 24, 3.8);
+          ctx.strokeRect(-9, -64.5 - bob, 24, 3.8);
+        }
       }
 
       ctx.restore();

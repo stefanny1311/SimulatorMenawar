@@ -7649,6 +7649,30 @@ kbd {
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
   padding-top: 4px;
 }
+/* Event Turun Salju Desember / Natal (Stage 1 & Stage 2) */
+.snow-overlay-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 17;
+}
+body.xmas-theme .quest-banner::before,
+body.xmas-theme .quest-banner::after {
+  content: "🎄";
+  position: absolute;
+  top: -10px;
+  font-size: 0.95rem;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
+  pointer-events: none;
+}
+body.xmas-theme .quest-banner::before { left: -10px; content: "🎀"; }
+body.xmas-theme .quest-banner::after { right: -10px; content: "🎄"; }
+body.xmas-theme .quest-banner {
+  border-color: #6b241e;
+  box-shadow: 0 5px 14px rgba(56, 16, 12, 0.25);
+}
 .st2-scene-bg.st2-street-bg {
   object-position: center bottom;
 }
@@ -7679,17 +7703,13 @@ kbd {
   width: 52px;
   height: 82px;
   display: block;
-  filter:
-    drop-shadow(0 8px 6px rgba(14, 7, 2, 0.45))
-    drop-shadow(0 2px 1px rgba(0, 0, 0, 0.25))
-    drop-shadow(-1px -1px 0 rgba(255, 240, 198, 0.18));
+  filter: drop-shadow(0 6px 5px rgba(14, 7, 2, 0.42));
   transform-origin: 50% 92%;
-  transition: transform 0.1s ease, filter 0.14s ease;
+  backface-visibility: hidden;
+  will-change: transform;
 }
 .st2-luxury-npc:hover .st2-npc-svg {
-  filter:
-    drop-shadow(0 11px 9px rgba(14, 7, 2, 0.55))
-    drop-shadow(0 0 8px rgba(250, 204, 21, 0.35));
+  filter: drop-shadow(0 8px 7px rgba(14, 7, 2, 0.52));
 }
 .st2-luxury-npc::after,
 .st2-player::after {
@@ -7705,24 +7725,9 @@ kbd {
   pointer-events: none;
   z-index: -1;
 }
-.st2-luxury-npc {
-  perspective: 420px;
-}
+.st2-luxury-npc,
 .st2-player {
-  perspective: 420px;
-}
-.st2-street-area {
-  perspective: 900px;
-}
-.st2-cobble-lane {
-  transform-style: preserve-3d;
-}
-.st2-npc-svg circle[fill="#d9a574"],
-.st2-npc-svg circle[fill="#e2b487"] {
-  filter: drop-shadow(-2px -2px 2px rgba(255, 238, 205, 0.45)) drop-shadow(2px 3px 2px rgba(72, 38, 12, 0.28));
-}
-.st2-npc-svg rect[rx="7"] {
-  filter: drop-shadow(-2px -2px 1.5px rgba(255, 245, 215, 0.28)) drop-shadow(2px 4px 3px rgba(28, 14, 4, 0.35));
+  will-change: left;
 }
 .st2-char-pill {
   margin-top: -4px;

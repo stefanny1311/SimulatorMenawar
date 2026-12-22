@@ -669,7 +669,17 @@ window.Loak.DATA = (() => {
   // Index lookup cepat
   const TEMPLATE_MAP = Object.fromEntries(TEMPLATES.map((t) => [t.id, t]));
 
-  return {
+  // Proteksi anti-tamper: bekukan seluruh data katalog statis agar tidak bisa diubah dari Console/DevTools
+  function deepFreeze(obj) {
+    if (!obj || typeof obj !== "object" || Object.isFrozen(obj)) return obj;
+    Object.freeze(obj);
+    for (const key of Object.keys(obj)) {
+      deepFreeze(obj[key]);
+    }
+    return obj;
+  }
+
+  return deepFreeze({
     CONFIG,
     KATEGORI,
     RARITY,
@@ -693,5 +703,5 @@ window.Loak.DATA = (() => {
     ACHIEVEMENTS,
     ITEM_IMAGES,
     NPC_IMAGES,
-  };
+  });
 })();

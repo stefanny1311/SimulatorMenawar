@@ -110,6 +110,26 @@ window.Loak.Stage2 = (() => {
     { id: "gudang",     nama: "Gudang Belakang", ikon: "📦", hargaDasar: 200000, ket: "Sumber barang antik gratis harian." },
   ];
 
+  const txLastAt = {};
+  function allowTx(key, cooldownMs = 350) {
+    const now = Date.now();
+    if (txLastAt[key] && now - txLastAt[key] < cooldownMs) return false;
+    txLastAt[key] = now;
+    return true;
+  }
+
+  function isValidPosAmount(v) {
+    const n = Number(v);
+    return Number.isFinite(n) && n > 0;
+  }
+
+  function deepFreeze(obj) {
+    if (!obj || typeof obj !== "object" || Object.isFrozen(obj)) return obj;
+    Object.freeze(obj);
+    for (const k of Object.keys(obj)) deepFreeze(obj[k]);
+    return obj;
+  }
+
   const E = () => window.Loak.Engine;
   const D = () => window.Loak.DATA;
 
@@ -579,6 +599,7 @@ window.Loak.Stage2 = (() => {
 
   // --- 5. Kedai Kopi Malam, Sertifikasi Cepat, Alat & Stage 3 Rumah Impian ---
   function minumKopi(state, jenis) {
+    if (!allowTx("kopi", 300)) return { ok: false, pesan: "Tunggu sebentar sebelum memesan lagi." };
     ensureState(state);
     const eng = E();
     const maks = eng.energiMaks(state);
@@ -588,6 +609,7 @@ window.Loak.Stage2 = (() => {
     }
     const isSusu = jenis === "susu";
     const harga = isSusu ? HARGA_KOPI_SUSU : HARGA_KOPI_HITAM;
+    if (!isValidPosAmount(harga)) return { ok: false, pesan: "Nominal harga tidak valid." };
     const pulih = isSusu ? 6 : 3;
     if ((Number(state.uang) || 0) < harga) {
       return { ok: false, pesan: `Uang tidak cukup! Butuh ${eng.formatRp(harga)}.` };
@@ -604,6 +626,7 @@ window.Loak.Stage2 = (() => {
   }
 
   function cekKeaslianCepat(state, itemUid) {
+    if (!allowTx("cek_asli", 350)) return { ok: false, pesan: "Transaksi sedang diproses..." };
     ensureState(state);
     const eng = E();
     const item = state.stok.find((x) => x.uid === itemUid);
@@ -611,7 +634,7 @@ window.Loak.Stage2 = (() => {
     if (item.tersertifikasi || item.sertifikatAsli) {
       return { ok: false, pesan: "Barang ini sudah mendapat stempel ASLI ✓!" };
     }
-    if ((Number(state.uang) || 0) < BIAYA_SERTIFIKASI_CEPAT) {
+    if (!isValidPosAmount(BIAYA_SERTIFIKASI_CEPAT) || (Number(state.uang) || 0) < BIAYA_SERTIFIKASI_CEPAT) {
       return { ok: false, pesan: `Butuh biaya ${eng.formatRp(BIAYA_SERTIFIKASI_CEPAT)} untuk cek keaslian.` };
     }
     state.uang -= BIAYA_SERTIFIKASI_CEPAT;
@@ -676,7 +699,13 @@ window.Loak.Stage2 = (() => {
     };
   }
 
-  return {
+  deepFreeze(REPUTASI_LEVELS);
+  deepFreeze(KATEGORI_SOROTAN_POOL);
+  deepFreeze(DUEL_TIERS);
+  deepFreeze(NPC_VIP_BUYERS);
+  deepFreeze(RENOVASI_AREAS);
+
+  return Object.freeze({
     HARGA_ALAT_PRO,
     HARGA_ASISTEN,
     BIAYA_SERTIFIKASI,
@@ -715,5 +744,5 @@ window.Loak.Stage2 = (() => {
     beliTasBesar,
     hargaRenovasi,
     upgradeRumah,
-  };
+  });
 })();
