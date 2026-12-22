@@ -48,11 +48,11 @@ window.Loak.DATA = (() => {
   // Rentang harga jual (nilai pasar) & harga beli tiap rarity:
   // Beli: Umum (8rb–25rb), Tidak Umum (26rb–50rb), Langka (50rb–125rb), Epik (126rb–155rb), Legendaris (156rb–222rb)
   const RARITY = {
-    umum:       { nama: "Umum",       bobot: 62, warna: "#6b7280", hargaMin: 8000,   hargaMaks: 25000,  beliMin: 8000,   beliMaks: 25000 },
-    tidak_umum: { nama: "Tidak Umum", bobot: 27, warna: "#2563eb", hargaMin: 26000,  hargaMaks: 50000,  beliMin: 26000,  beliMaks: 50000 },
-    langka:     { nama: "Langka",     bobot: 11, warna: "#7c3aed", hargaMin: 50000,  hargaMaks: 125000, beliMin: 50000,  beliMaks: 125000 },
-    epik:       { nama: "Epik",       bobot: 72, warna: "#d97706", hargaMin: 126000, hargaMaks: 155000, beliMin: 126000, beliMaks: 155000 },
-    legendaris: { nama: "Legendaris", bobot: 28, warna: "#dc2626", hargaMin: 156000, hargaMaks: 222000, beliMin: 156000, beliMaks: 222000 },
+    umum:       { nama: "Umum",       bobot: 62, warna: "#6b7280", hargaMin: 30000,   hargaMaks: 65000,  beliMin: 8000,   beliMaks: 25000 },
+    tidak_umum: { nama: "Tidak Umum", bobot: 27, warna: "#2563eb", hargaMin: 66000,   hargaMaks: 120000, beliMin: 26000,  beliMaks: 50000 },
+    langka:     { nama: "Langka",     bobot: 11, warna: "#7c3aed", hargaMin: 121000,  hargaMaks: 180000, beliMin: 50000,  beliMaks: 125000 },
+    epik:       { nama: "Epik",       bobot: 72, warna: "#d97706", hargaMin: 190000,  hargaMaks: 340000, beliMin: 126000, beliMaks: 155000 },
+    legendaris: { nama: "Legendaris", bobot: 28, warna: "#dc2626", hargaMin: 345000,  hargaMaks: 550000, beliMin: 156000, beliMaks: 222000 },
   };
 
   // Atribut tersembunyi yang memengaruhi nilai asli dan bisa memicu lore

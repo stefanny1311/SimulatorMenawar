@@ -5983,3 +5983,600 @@ kbd {
     text-align: center;
   }
 }
+
+/* =========================================================================
+   STORY MILESTONE DIALOG (PENGEPUL DARTO) & MODAL TEASER SEASON 2
+   ========================================================================= */
+.story-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1300;
+  background: rgba(24, 13, 5, 0.72);
+  backdrop-filter: blur(3px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  overflow-y: auto;
+}
+.story-modal-backdrop.darto-backdrop {
+  z-index: 1350;
+}
+
+/* Dialog Ringan Pengepul Darto (50% & 25% Utang) */
+.darto-dialog-card {
+  width: min(490px, 95vw);
+  border-radius: 14px;
+  border: 4px solid #593518;
+  background: linear-gradient(180deg, #fcf4e0 0%, #eedcb5 100%);
+  box-shadow:
+    inset 0 0 0 2px #c8a26d,
+    0 18px 46px rgba(0, 0, 0, 0.58);
+  overflow: hidden;
+  color: #2b1808;
+}
+.darto-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  background:
+    repeating-linear-gradient(180deg, rgba(255, 230, 185, 0.06) 0 2px, transparent 2px 7px),
+    linear-gradient(180deg, #8e582e 0%, #6b3d1d 60%, #552e14 100%);
+  border-bottom: 3px solid #3c1f0c;
+}
+.darto-head-title {
+  font-size: 0.96rem;
+  font-weight: 900;
+  letter-spacing: 0.4px;
+  color: #fff3d4;
+  text-shadow: 0 2px 0 #361907;
+}
+.darto-dialog-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 16px;
+}
+.darto-portrait-wrap {
+  flex: 0 0 82px;
+  width: 82px;
+  height: 82px;
+  border-radius: 11px;
+  border: 3px solid #6b3d1d;
+  overflow: hidden;
+  background: #d8c29d;
+  box-shadow: 0 4px 10px rgba(42, 22, 6, 0.28);
+}
+.darto-portrait {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.darto-speech-wrap {
+  flex: 1;
+  min-width: 0;
+}
+.darto-badge {
+  display: inline-block;
+  margin-bottom: 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #e9cf97;
+  border: 1.5px solid #966832;
+  color: #512e0e;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+}
+.darto-speech-txt {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.52;
+  font-weight: 600;
+  color: #2f1b0a;
+}
+.darto-dialog-foot {
+  padding: 0 16px 14px;
+  display: flex;
+  justify-content: flex-end;
+}
+.darto-ok-btn {
+  min-width: 128px;
+  padding: 9px 22px;
+}
+
+/* Modal Klimaks & Teaser Season 2 */
+.s2-wood-modal {
+  width: min(760px, 96vw);
+  max-height: calc(100dvh - 24px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  border: 4px solid #593518;
+  background: linear-gradient(180deg, #fcf4df 0%, #edd9b0 100%);
+  box-shadow:
+    inset 0 0 0 2px #c8a26d,
+    0 24px 60px rgba(0, 0, 0, 0.65);
+  overflow: hidden;
+  color: #2b1808;
+}
+.s2-wood-head {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 16px;
+  background:
+    repeating-linear-gradient(180deg, rgba(255, 230, 185, 0.06) 0 2px, transparent 2px 7px),
+    linear-gradient(180deg, #915a30 0%, #6c3e1e 58%, #522c12 100%);
+  border-bottom: 3px solid #3c1f0c;
+}
+.s2-head-left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.s2-head-kicker {
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  color: #f6d38b;
+  text-transform: uppercase;
+}
+.s2-head-title {
+  margin: 0;
+  font-size: 1.08rem;
+  line-height: 1.25;
+  font-weight: 900;
+  letter-spacing: 0.35px;
+  color: #fff5da;
+  text-shadow: 0 2px 0 #361907;
+}
+.s2-close-x {
+  flex-shrink: 0;
+  padding: 6px 11px;
+  border-radius: 8px;
+  border: 2px solid #3c1f0c;
+  background: linear-gradient(180deg, #e7c88d 0%, #c69a57 100%);
+  color: #361c07;
+  font-size: 0.82rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+.s2-close-x:hover {
+  filter: brightness(1.07);
+}
+
+.s2-parchment-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Surat Undangan dari Pengepul Darto */
+.s2-letter-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 14px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #fffaf0 0%, #f6e8c8 100%);
+  border: 2px solid #b58d58;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 4px 10px rgba(58, 33, 10, 0.12);
+}
+.s2-letter-portrait-wrap {
+  flex: 0 0 76px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+.s2-letter-portrait {
+  width: 74px;
+  height: 74px;
+  border-radius: 10px;
+  border: 2.5px solid #6b3d1d;
+  object-fit: cover;
+  display: block;
+}
+.s2-letter-sender {
+  font-size: 0.7rem;
+  font-weight: 900;
+  color: #5c3416;
+  text-align: center;
+}
+.s2-letter-content {
+  flex: 1;
+  min-width: 0;
+}
+.s2-letter-seal {
+  display: inline-block;
+  margin-bottom: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fce39a 0%, #e4b54d 100%);
+  border: 1.5px solid #8a5b14;
+  color: #3f2207;
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.3px;
+}
+.s2-letter-text {
+  margin: 0;
+  font-size: 0.91rem;
+  line-height: 1.55;
+  font-weight: 600;
+  color: #2f1b0a;
+}
+
+/* Video Teaser Player Bingkai Kayu Vintage */
+.s2-video-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.s2-video-header {
+  width: 100%;
+  max-width: 560px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.s2-video-label {
+  font-size: 0.8rem;
+  font-weight: 900;
+  letter-spacing: 0.4px;
+  color: #4f2c11;
+}
+.s2-live-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #b91c1c 0%, #8f1414 100%);
+  border: 1.5px solid #f6c453;
+  color: #fff7e0;
+  font-size: 0.71rem;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+  box-shadow: 0 2px 6px rgba(90, 14, 14, 0.3);
+}
+.s2-video-frame {
+  width: 100%;
+  max-width: 560px;
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+  border: 5px solid #5f3819;
+  outline: 2px solid #c99d5a;
+  outline-offset: -3px;
+  background: #1c120a;
+  overflow: hidden;
+  position: relative;
+  box-shadow: 0 10px 24px rgba(34, 18, 6, 0.4);
+}
+.s2-video {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  background: #140d07;
+}
+.s2-video.hidden,
+.s2-video-fallback.hidden {
+  display: none !important;
+}
+.s2-video-fallback {
+  position: absolute;
+  inset: 0;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+  background:
+    radial-gradient(circle at 50% 35%, rgba(164, 108, 49, 0.34), rgba(26, 15, 7, 0.94));
+  color: #f8e9c9;
+}
+.s2-fallback-icon {
+  font-size: 2rem;
+  line-height: 1;
+}
+.s2-fallback-msg {
+  margin: 0;
+  max-width: 420px;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: #f6e3be;
+}
+.s2-fallback-date {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(246, 196, 83, 0.18);
+  border: 1px solid #d4a34f;
+  color: #fde68a;
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+
+/* 2 Kartu Preview Stage 2 & Stage 3 */
+.s2-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.s2-preview-card {
+  border-radius: 12px;
+  border: 2.5px solid #7d532b;
+  background: linear-gradient(180deg, #f9eed4 0%, #ebd6ad 100%);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 5px 14px rgba(52, 29, 9, 0.16);
+}
+.s2-card-silhouette {
+  position: relative;
+  height: 76px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-bottom: 2px solid #7d532b;
+  overflow: hidden;
+}
+.s2-sil-city {
+  background: linear-gradient(135deg, #273248 0%, #3d4f6e 55%, #1d2536 100%);
+}
+.s2-sil-house {
+  background: linear-gradient(135deg, #354735 0%, #4d6247 55%, #233022 100%);
+}
+.s2-sil-icon {
+  font-size: 2rem;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.55)) saturate(0.75);
+  opacity: 0.88;
+}
+.s2-coming-badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #f7c95c 0%, #d4962a 100%);
+  border: 1.5px solid #4a2a0a;
+  color: #2f1804;
+  font-size: 0.67rem;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+}
+.s2-card-info {
+  padding: 11px 12px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.s2-card-title {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.3;
+  font-weight: 900;
+  color: #361c07;
+}
+.s2-card-desc {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: #573a1f;
+  font-weight: 600;
+}
+
+/* Footer Tombol Utama */
+.s2-wood-foot {
+  flex-shrink: 0;
+  padding: 12px 16px 14px;
+  border-top: 2px solid #c7a26a;
+  background: linear-gradient(180deg, #f2e0ba 0%, #e5cd9c 100%);
+  display: flex;
+  justify-content: center;
+}
+.s2-cta-btn {
+  width: min(340px, 100%);
+  padding: 11px 20px;
+  border-radius: 10px;
+  border: 2.5px solid #5a340e;
+  background: linear-gradient(180deg, #f7cf68 0%, #dd9c2e 58%, #bf7d1a 100%);
+  color: #2c1503;
+  font-size: 0.94rem;
+  font-weight: 900;
+  cursor: pointer;
+  text-shadow: 0 1px 0 rgba(255, 245, 214, 0.7);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 250, 224, 0.75),
+    0 4px 12px rgba(68, 36, 6, 0.3);
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+.s2-cta-btn:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+.s2-cta-btn:active {
+  transform: translateY(0);
+}
+
+/* Responsif Layar HP (400px - 412px & <= 640px) */
+@media (max-width: 640px) {
+  .story-modal-backdrop {
+    padding: 8px;
+    align-items: flex-start;
+  }
+  .s2-wood-modal {
+    width: 100%;
+    max-height: calc(100dvh - 16px);
+  }
+  .s2-wood-head {
+    padding: 11px 12px;
+  }
+  .s2-head-title {
+    font-size: 0.94rem;
+  }
+  .s2-parchment-body {
+    padding: 12px;
+    gap: 12px;
+  }
+  .s2-letter-box,
+  .darto-dialog-body {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 10px;
+  }
+  .s2-video-header {
+    justify-content: center;
+    text-align: center;
+  }
+  .s2-preview-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .darto-dialog-foot {
+    justify-content: center;
+  }
+  .darto-ok-btn {
+    width: 100%;
+  }
+}
+
+/* Panel Admin Uji Coba */
+.story-modal-backdrop.adm-backdrop {
+  z-index: 1360;
+}
+.adm-wood-modal {
+  width: min(560px, 96vw);
+  max-height: calc(100dvh - 24px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 15px;
+  border: 4px solid #593518;
+  background: linear-gradient(180deg, #fcf4df 0%, #edd9b0 100%);
+  box-shadow:
+    inset 0 0 0 2px #c8a26d,
+    0 22px 54px rgba(0, 0, 0, 0.62);
+  overflow: hidden;
+  color: #2b1808;
+}
+.adm-body {
+  gap: 11px;
+}
+.adm-stats-box {
+  padding: 11px 13px;
+  border-radius: 11px;
+  background: linear-gradient(180deg, #fffaf0 0%, #f5e6c4 100%);
+  border: 2px solid #ad854f;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.adm-stat-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.84rem;
+  color: #4f3116;
+}
+.adm-stat-row b {
+  color: #2a1504;
+}
+.adm-flags-grid {
+  margin-top: 4px;
+  padding-top: 7px;
+  border-top: 1px dashed #c9a775;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.adm-flag-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #5c3a1a;
+  background: rgba(235, 214, 173, 0.45);
+  padding: 4px 7px;
+  border-radius: 6px;
+}
+.adm-flag-pill {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 900;
+  background: #d8c8ad;
+  color: #5d4a35;
+}
+.adm-flag-pill.is-on {
+  background: #2f7d43;
+  color: #fff;
+}
+.adm-section-title {
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.3px;
+  color: #573110;
+  text-transform: uppercase;
+}
+.adm-btn-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.adm-btn {
+  padding: 9px 10px;
+  border-radius: 9px;
+  border: 2px solid #6e4520;
+  background: linear-gradient(180deg, #fff6df 0%, #e7cca0 100%);
+  color: #2f1907;
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+  text-align: center;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+.adm-btn:hover {
+  filter: brightness(1.05);
+}
+.adm-btn.is-gold {
+  border-color: #6b3f0c;
+  background: linear-gradient(180deg, #f9d574 0%, #dfa032 100%);
+  color: #2b1403;
+}
+.adm-btn.is-green {
+  border-color: #214e19;
+  background: linear-gradient(180deg, #6cc04f 0%, #3f8d2b 100%);
+  color: #fff;
+}
+.adm-btn.is-danger {
+  border-color: #7c1f17;
+  background: linear-gradient(180deg, #dc5245 0%, #b32d21 100%);
+  color: #fff;
+}
+.adm-btn-full {
+  width: 100%;
+}
+@media (max-width: 520px) {
+  .adm-btn-grid,
+  .adm-flags-grid {
+    grid-template-columns: 1fr;
+  }
+}

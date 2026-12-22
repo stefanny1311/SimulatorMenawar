@@ -9,16 +9,17 @@
 window.Loak = window.Loak || {};
 
 window.Loak.World = (() => {
-  const WORLD_W = 2640;
+  const WORLD_W = 2820;
 
   const STATIONS = [
-    { id: "pasar_subuh",   type: "sumber",  label: "Pasar Subuh",    sub: "Berburu (⚡1)",   x: 260,  tarp: "#3b6e8c", stripe: "#f5ebd6", icon: "🌅", npcStyle: "seller" },
-    { id: "garage_sale",   type: "sumber",  label: "Garage Sale",    sub: "Berburu (⚡1)",   x: 640,  tarp: "#b85d3b", stripe: "#f9edd7", icon: "🏡", npcStyle: "woman" },
-    { id: "gudang_pailit", type: "sumber",  label: "Gudang Pailit",  sub: "Kotak Misteri",   x: 1020, tarp: "#6d5b4b", stripe: "#e6dcc5", icon: "📦", npcStyle: "seller" },
-    { id: "etalase",       type: "etalase", label: "Etalase Kamu",   sub: "Pajang & Jual",   x: 1400, tarp: "#2f6653", stripe: "#f2d096", icon: "🏪", npcStyle: null },
-    { id: "bengkel",       type: "bengkel", label: "Meja Bengkel",   sub: "Restorasi & Stok",x: 1780, tarp: "#8a5a32", stripe: "#f1dfc2", icon: "🔧", npcStyle: null },
-    { id: "pengepul",      type: "sumber",  label: "Pengepul Darto", sub: "Tiket Rp25rb",    x: 2140, tarp: "#3d5575", stripe: "#e6eff5", icon: "🚚", npcStyle: "collector" },
-    { id: "kasir",         type: "kasir",   label: "Kasir & Tidur",  sub: "Evaluasi & Utang",x: 2440, tarp: "#5a4e69", stripe: "#f4ece4", icon: "📒", npcStyle: null },
+    { id: "pasar_subuh",   type: "sumber",   label: "Pasar Subuh",    sub: "Berburu (⚡1)",   x: 260,  tarp: "#3b6e8c", stripe: "#f5ebd6", icon: "🌅", npcStyle: "seller" },
+    { id: "garage_sale",   type: "sumber",   label: "Garage Sale",    sub: "Berburu (⚡1)",   x: 640,  tarp: "#b85d3b", stripe: "#f9edd7", icon: "🏡", npcStyle: "woman" },
+    { id: "gudang_pailit", type: "sumber",   label: "Gudang Pailit",  sub: "Kotak Misteri",   x: 1020, tarp: "#6d5b4b", stripe: "#e6dcc5", icon: "📦", npcStyle: "seller" },
+    { id: "etalase",       type: "etalase",  label: "Etalase Kamu",   sub: "Pajang & Jual",   x: 1400, tarp: "#2f6653", stripe: "#f2d096", icon: "🏪", npcStyle: null },
+    { id: "bengkel",       type: "bengkel",  label: "Meja Bengkel",   sub: "Restorasi & Stok",x: 1780, tarp: "#8a5a32", stripe: "#f1dfc2", icon: "🔧", npcStyle: null },
+    { id: "pengepul",      type: "sumber",   label: "Pengepul Darto", sub: "Tiket Rp25rb",    x: 2140, tarp: "#3d5575", stripe: "#e6eff5", icon: "🚚", npcStyle: "collector" },
+    { id: "kasir",         type: "kasir",    label: "Kasir & Tidur",  sub: "Evaluasi & Utang",x: 2440, tarp: "#5a4e69", stripe: "#f4ece4", icon: "📒", npcStyle: null },
+    { id: "pusat_kota",    type: "signpost", label: "Pusat Kota",     sub: "(Terkunci)",      x: 2700, tarp: "#9a6324", stripe: "#f6e5c3", icon: "🏙️", npcStyle: null },
   ];
 
   // Filter cahaya lembut sesuai 5 fase waktu
@@ -239,7 +240,7 @@ window.Loak.World = (() => {
 
       if (checkStallTap) {
         const clicked = STATIONS.find(
-          (s) => Math.abs(wx - s.x) < (s.id === "etalase" ? 132 : 105) && sy >= viewH * 0.28 && sy <= roadTop() + 26
+          (s) => Math.abs(wx - s.x) < (s.id === "etalase" ? 132 : s.type === "signpost" ? 88 : 105) && sy >= viewH * 0.28 && sy <= roadTop() + 30
         );
         if (clicked) {
           pointerDragging = false;
@@ -421,6 +422,120 @@ window.Loak.World = (() => {
         if (sx < -220 || sx > viewW + 220) continue;
 
         const isNear = nearestStation?.id === s.id;
+
+        // Papan Penunjuk Arah Pusat Kota di ujung kanan map (tidak menghalangi jalan)
+        if (s.type === "signpost") {
+          const unlocked = Boolean(state.season2TeaserUnlocked || (state.utang ?? 1) <= 0);
+          ctx.save();
+          // Penanda lembut di tepi jalan
+          ctx.fillStyle = isNear ? "rgba(242, 208, 150, 0.42)" : "rgba(251, 245, 232, 0.14)";
+          ctx.strokeStyle = isNear ? "#d97706" : "rgba(59, 44, 30, 0.24)";
+          ctx.lineWidth = isNear ? 2.2 : 1.1;
+          ctx.beginPath();
+          ctx.ellipse(sx, curbY + 10, isNear ? 42 : 30, isNear ? 9 : 7, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // Bayangan tiang di trotoar
+          ctx.fillStyle = "rgba(38, 25, 14, 0.3)";
+          ctx.beginPath();
+          ctx.ellipse(sx, curbY - 2, 22, 6, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Pondasi batu kecil
+          ctx.fillStyle = "#8c8275";
+          ctx.strokeStyle = "#3b2c1e";
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.roundRect(sx - 14, curbY - 12, 28, 11, 4);
+          ctx.fill();
+          ctx.stroke();
+
+          // Tiang kayu vertikal
+          const postTop = curbY - 118;
+          const postGrad = ctx.createLinearGradient(sx - 6, postTop, sx + 6, postTop);
+          postGrad.addColorStop(0, "#8c582b");
+          postGrad.addColorStop(0.5, "#6b3f1c");
+          postGrad.addColorStop(1, "#4e2c11");
+          ctx.fillStyle = postGrad;
+          ctx.strokeStyle = "#2f1b0c";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(sx - 6, postTop, 12, 108, [4, 4, 1, 1]);
+          ctx.fill();
+          ctx.stroke();
+
+          // Paku/tutup kuningan di pucuk tiang
+          ctx.fillStyle = unlocked ? "#f5c451" : "#c89d54";
+          ctx.beginPath();
+          ctx.arc(sx, postTop - 2, 5.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // Papan panah kayu menunjuk ke kanan
+          const boardY = postTop + 16;
+          ctx.fillStyle = unlocked ? "#7c4a1d" : "#5e432b";
+          ctx.strokeStyle = "#2b190b";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(sx - 34, boardY);
+          ctx.lineTo(sx + 28, boardY);
+          ctx.lineTo(sx + 44, boardY + 13);
+          ctx.lineTo(sx + 28, boardY + 26);
+          ctx.lineTo(sx - 34, boardY + 26);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          // Garis panah kecil di papan kayu
+          ctx.fillStyle = unlocked ? "#fde68a" : "#d6c5ae";
+          ctx.font = "bold 10.5px Segoe UI, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(unlocked ? "KOTA ➔" : "🔒 KOTA", sx + 2, boardY + 17);
+
+          // Label ringkas di atas papan (rapi di layar HP 400px-412px)
+          const lblW = 122;
+          const lblH = 38;
+          const lblY = postTop - 48;
+          ctx.fillStyle = unlocked
+            ? (isNear ? "#fde68a" : "rgba(255, 246, 214, 0.96)")
+            : (isNear ? "#f2d096" : "rgba(235, 226, 210, 0.92)");
+          ctx.strokeStyle = unlocked ? "#b45309" : (isNear ? "#2b1f14" : "#3b2c1e");
+          ctx.lineWidth = isNear || unlocked ? 2.4 : 1.8;
+          ctx.beginPath();
+          ctx.roundRect(sx - lblW / 2, lblY, lblW, lblH, 9);
+          ctx.fill();
+          ctx.stroke();
+
+          // Aksen warna tipis di kiri label
+          ctx.fillStyle = unlocked ? "#d97706" : "#7c7267";
+          ctx.beginPath();
+          ctx.roundRect(sx - lblW / 2 + 5, lblY + 6, 5, 26, 2.5);
+          ctx.fill();
+
+          ctx.fillStyle = unlocked ? "#2b1606" : "#4a3e33";
+          ctx.font = "bold 11.5px Segoe UI, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(unlocked ? "🏙️ Info Kota" : "🔒 Pusat Kota", sx + 3, lblY + 17, 108);
+          ctx.fillStyle = unlocked ? "#b45309" : "#6e5a44";
+          ctx.font = "bold 9.5px Segoe UI, sans-serif";
+          ctx.fillText(unlocked ? "(Season 2)" : "(Terkunci)", sx + 3, lblY + 30.5, 108);
+
+          // Prompt interaksi [E] saat dekat
+          if (isNear && !isPaused()) {
+            const bounce = Math.sin(time * 6) * 2.5;
+            ctx.fillStyle = "#2b1f14";
+            ctx.beginPath();
+            ctx.roundRect(sx - 66, lblY - 30 + bounce, 132, 24, 8);
+            ctx.fill();
+            ctx.fillStyle = "#f9dc9c";
+            ctx.font = "bold 11px Segoe UI, sans-serif";
+            ctx.fillText(unlocked ? "[E] Info Kota S2" : "[E] Cek Papan", sx, lblY - 14 + bounce, 124);
+          }
+
+          ctx.restore();
+          continue;
+        }
 
         // Penanda tikar/karpet lembut di depan lapak pada jalan
         ctx.fillStyle = isNear ? "rgba(242, 208, 150, 0.45)" : "rgba(251, 245, 232, 0.18)";
@@ -906,6 +1021,7 @@ window.Loak.World = (() => {
         bengkel: "Bengkel",
         pengepul: "Pengepul",
         kasir: "Evaluasi",
+        pusat_kota: getState()?.season2TeaserUnlocked ? "Info Kota" : "Kota",
       };
 
       ctx.save();

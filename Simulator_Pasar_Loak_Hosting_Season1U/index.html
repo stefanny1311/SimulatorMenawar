@@ -18,7 +18,7 @@
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4626501946259699"
     crossorigin="anonymous"></script>
   <script defer src="/_vercel/insights/script.js"></script>
-  <link rel="stylesheet" href="style.css?v=58" />
+  <link rel="stylesheet" href="style.css?v=60" />
 </head>
 
 <body>
@@ -40,6 +40,7 @@
         <button class="icon-btn" id="btnSlots" title="Save / Load Slot & Menu Utama">💾</button>
         <button class="icon-btn" id="btnTren" title="Tren & Event Pasar">📈</button>
         <button class="icon-btn" id="btnKatalog" title="Katalog Koleksi & Pencapaian">📚<span class="btn-badge hidden" id="katalogBadge"></span></button>
+        <button class="icon-btn hidden" id="btnAdminTest" title="Panel Admin Uji Coba (Ctrl+Shift+A)">🛠️</button>
         <button class="icon-btn" id="btnReset" title="Ulangi Permainan di Slot Aktif">🔄</button>
       </div>
       <!-- Dropdown Menu Khusus Layar HP -->
@@ -81,6 +82,10 @@
           <button type="button" class="mm-item" data-proxy="btnHelp" role="menuitem">
             <span class="mm-item-ico">❓</span>
             <span class="mm-item-lbl">Tutorial &amp; Cara Main</span>
+          </button>
+          <button type="button" class="mm-item hidden" id="mmAdminTestItem" data-proxy="btnAdminTest" role="menuitem">
+            <span class="mm-item-ico">🛠️</span>
+            <span class="mm-item-lbl">Panel Admin Uji Coba</span>
           </button>
           <div class="mm-sep"></div>
           <button type="button" class="mm-item is-danger" data-proxy="btnReset" role="menuitem">
@@ -142,13 +147,13 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <!-- Script: Data -> Art -> Engine -> DB -> World -> UI -->
-  <script src="js/data.js?v=58"></script>
-  <script src="js/art.js?v=58"></script>
-  <script src="js/engine.js?v=58"></script>
-  <script src="js/db.js?v=58"></script>
-  <script src="js/world.js?v=58"></script>
-  <script src="js/ui.js?v=58"></script>
-  <script src="js/ads.js?v=58"></script>
+  <script src="js/data.js?v=60"></script>
+  <script src="js/art.js?v=60"></script>
+  <script src="js/engine.js?v=60"></script>
+  <script src="js/db.js?v=60"></script>
+  <script src="js/world.js?v=60"></script>
+  <script src="js/ui.js?v=60"></script>
+  <script src="js/ads.js?v=60"></script>
 </body>
 
 </html>

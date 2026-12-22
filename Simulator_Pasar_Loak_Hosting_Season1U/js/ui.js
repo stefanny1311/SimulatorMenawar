@@ -20,7 +20,19 @@
   let lastInspectMsg = "";
   let lastNpcSpeech = "";
   let overlayOpen = false;
+  let storyModalOpen = false;
+  let storyModalEl = null;
   let activeOverlayKind = null; // "tutorial" | "etalase" | "sumber" | null
+  // Mode Admin Uji Coba hanya aktif di lokal (file://, localhost, 127.0.0.1) — tersembunyi total di publik
+  const isLocalAdminAllowed = (() => {
+    try {
+      const proto = window.location?.protocol || "";
+      const host = (window.location?.hostname || "").toLowerCase();
+      if (proto === "file:") return true;
+      if (host === "localhost" || host === "127.0.0.1" || host === "::1" || host.endsWith(".local")) return true;
+    } catch (_) {}
+    return false;
+  })();
   let activeSumberId = null;
   let toastTimer = null;
   let guestTutorialDone = false;
@@ -64,7 +76,7 @@
     const pad = $("touchPad");
     const reopen = $("btnShowPad");
     if (!pad) return;
-    if (overlayOpen) {
+    if (overlayOpen || storyModalOpen) {
       pad.style.display = "none";
       if (reopen) reopen.classList.add("hidden");
       return;
@@ -124,6 +136,15 @@
   });
 
   window.addEventListener("keydown", (e) => {
+    if (isLocalAdminAllowed && e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "a") {
+      e.preventDefault();
+      openAdminTestModal();
+      return;
+    }
+    if (e.key === "Escape" && storyModalOpen) {
+      closeStoryModal();
+      return;
+    }
     if (e.key === "Escape" && overlayOpen && !isLockedOverlay()) {
       closeOverlay();
       return;
@@ -142,17 +163,25 @@
   // Inisialisasi Dunia 2.5D
   const world = W.create($("gameCanvas"), {
     getState: () => state,
-    isPaused: () => overlayOpen || !!state.statusAkhir,
+    isPaused: () => overlayOpen || storyModalOpen || !!state.statusAkhir,
     onInteract: (station) => {
       if (station.type === "sumber") openSumberOverlay(station.id);
       else if (station.type === "bengkel") openBengkelOverlay();
       else if (station.type === "etalase") openEtalaseOverlay();
       else if (station.type === "kasir") openKasirOverlay();
+      else if (station.type === "signpost") {
+        if ((Number(state.utang) || 0) <= 0 || state.season2TeaserUnlocked === true) {
+          openSeason2TeaserModal();
+        } else {
+          showToast("Lunasi utang Rp10.000.000 dulu agar bisa menyewa Ruko Antik di Pusat Kota!");
+        }
+      }
     },
     onTick: (dt) => {
       // Jam tetap berjalan saat menu lapak/etalase terbuka (jeda di menu utama, slot save, tutorial, game selesai, atau sudah tutup)
       const pauseClock =
         state.statusAkhir ||
+        storyModalOpen ||
         E.isTutupMalam(state) ||
         activeOverlayKind === "tutorial" ||
         activeOverlayKind === "auth" ||
@@ -526,25 +555,369 @@
     $("btnDebtGoKasir").onclick = () => openKasirOverlay();
   }
 
+  function pauseSeason2Video() {
+    const vid = document.getElementById("s2TeaserVideo");
+    if (vid && typeof vid.pause === "function") {
+      try { vid.pause(); } catch (_) {}
+    }
+  }
+
+  function closeStoryModal() {
+    pauseSeason2Video();
+    if (storyModalEl && storyModalEl.parentNode) {
+      storyModalEl.parentNode.removeChild(storyModalEl);
+    }
+    storyModalEl = null;
+    storyModalOpen = false;
+    syncTouchPadVisibility();
+  }
+
+  function getSeason2LiveBadgeText() {
+    const now = new Date();
+    // Target tayang live: 22 Desember pukul 17.00 WIB (UTC+7)
+    const targetYear = now.getFullYear();
+    const targetMs = Date.UTC(targetYear, 11, 22, 10, 0, 0); // 17:00 WIB = 10:00 UTC
+    const diffMs = targetMs - now.getTime();
+    if (diffMs <= 0) {
+      return "🔴 LIVE PREMIERE SEASON 2 • Tayang 22 Desember 17.00 WIB";
+    }
+    const totalMin = Math.ceil(diffMs / 60000);
+    const hrs = Math.floor(totalMin / 60);
+    const mins = totalMin % 60;
+    if (hrs < 48) {
+      return `🔴 LIVE PREMIERE • 22 Desember Pukul 17.00 WIB (${hrs}j ${mins}m lagi)`;
+    }
+    return "🔴 LIVE PREMIERE • 22 Desember Pukul 17.00 WIB";
+  }
+
+  function openDartoSpoilerModal(message) {
+    closeStoryModal();
+    const wrap = document.createElement("div");
+    wrap.className = "story-modal-backdrop darto-backdrop";
+    wrap.setAttribute("role", "dialog");
+    wrap.setAttribute("aria-modal", "true");
+    wrap.innerHTML = `
+      <div class="darto-dialog-card">
+        <div class="darto-dialog-head">
+          <div class="darto-head-title">🚚 PENGEPUL DARTO</div>
+          <button type="button" class="s2-close-x" id="btnCloseDartoX" aria-label="Tutup">✕ Tutup</button>
+        </div>
+        <div class="darto-dialog-body">
+          <div class="darto-portrait-wrap">
+            <img src="assets/npc_collector.jpg" alt="Pengepul Darto" class="darto-portrait" />
+          </div>
+          <div class="darto-speech-wrap">
+            <div class="darto-badge">Kabar dari Pusat Kota</div>
+            <p class="darto-speech-txt">“${esc(message)}”</p>
+          </div>
+        </div>
+        <div class="darto-dialog-foot">
+          <button type="button" class="s2-cta-btn darto-ok-btn" id="btnCloseDartoOk">Oke</button>
+        </div>
+      </div>`;
+
+    document.body.appendChild(wrap);
+    storyModalEl = wrap;
+    storyModalOpen = true;
+    syncTouchPadVisibility();
+
+    const closeFn = () => closeStoryModal();
+    wrap.addEventListener("click", (e) => {
+      if (e.target === wrap) closeFn();
+    });
+    wrap.querySelector("#btnCloseDartoX").onclick = closeFn;
+    wrap.querySelector("#btnCloseDartoOk").onclick = closeFn;
+  }
+
+  function openSeason2TeaserModal() {
+    closeStoryModal();
+    const liveBadge = getSeason2LiveBadgeText();
+    const wrap = document.createElement("div");
+    wrap.className = "story-modal-backdrop s2-backdrop";
+    wrap.setAttribute("role", "dialog");
+    wrap.setAttribute("aria-modal", "true");
+    wrap.setAttribute("aria-labelledby", "s2ModalTitle");
+    wrap.innerHTML = `
+      <div class="s2-wood-modal">
+        <div class="s2-wood-head">
+          <div class="s2-head-left">
+            <span class="s2-head-kicker">📜 SURAT RESMI • PASAR LOAK SIDOMULYO</span>
+            <h2 class="s2-head-title" id="s2ModalTitle">BEBAS UTANG — SURAT UNDANGAN KOTA</h2>
+          </div>
+          <button type="button" class="s2-close-x" id="btnCloseS2X" aria-label="Tutup">✕</button>
+        </div>
+        <div class="s2-parchment-body">
+          <div class="s2-letter-box">
+            <div class="s2-letter-portrait-wrap">
+              <img src="assets/npc_collector.jpg" alt="Pengepul Darto" class="s2-letter-portrait" />
+              <span class="s2-letter-sender">Pengepul Darto</span>
+            </div>
+            <div class="s2-letter-content">
+              <div class="s2-letter-seal">🏆 NAMA BAIK BERSIH</div>
+              <p class="s2-letter-text">
+                “Selamat! Nama baikmu di Pasar Loak Sidomulyo resmi bersih. Sebagai hadiah, aku sudah menahan kunci satu Ruko Antik di Pusat Kota—siapkan modal pindahanmu untuk membuka Season 2!”
+              </p>
+            </div>
+          </div>
+
+          <div class="s2-video-section">
+            <div class="s2-video-header">
+              <span class="s2-video-label">🎬 CUPLIKAN TEASER SEASON 2</span>
+              <span class="s2-live-pill">${esc(liveBadge)}</span>
+            </div>
+            <div class="s2-video-frame" id="s2VideoFrame">
+              <video id="s2TeaserVideo" class="s2-video" controls playsinline preload="metadata" poster="assets/market_bg.jpg">
+                <source src="./assets/teaser_season2.mp4" type="video/mp4" />
+                Browser kamu belum mendukung pemutar video HTML5.
+              </video>
+              <div class="s2-video-fallback hidden" id="s2VideoFallback">
+                <div class="s2-fallback-icon">🎞️🏙️</div>
+                <p class="s2-fallback-msg"><em>Video teaser sedang disiapkan — nantikan cuplikan Ruko Antik Pusat Kota di Season 2!</em></p>
+                <span class="s2-fallback-date">Jadwal Live: 22 Desember pukul 17.00 WIB</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="s2-preview-grid">
+            <article class="s2-preview-card">
+              <div class="s2-card-silhouette s2-sil-city">
+                <span class="s2-sil-icon">🏛️🏙️</span>
+                <span class="s2-coming-badge">SEGERA HADIR</span>
+              </div>
+              <div class="s2-card-info">
+                <h3 class="s2-card-title">Stage 2 — Ruko &amp; Galeri Barang Antik (Pusat Kota)</h3>
+                <p class="s2-card-desc">Lelang kota, etalase kaca sultan, workshop profesional, dan kolektor khusus.</p>
+              </div>
+            </article>
+
+            <article class="s2-preview-card">
+              <div class="s2-card-silhouette s2-sil-house">
+                <span class="s2-sil-icon">🏚️🔨🏡</span>
+                <span class="s2-coming-badge">SEGERA HADIR</span>
+              </div>
+              <div class="s2-card-info">
+                <h3 class="s2-card-title">Stage 3 — Renovasi Rumah Impian</h3>
+                <p class="s2-card-desc">Bersihkan rumah tua jadi sumber barang antik gratis, pajang hasil restorasi terbaik, dan dapatkan buff Energi maksimal permanen.</p>
+              </div>
+            </article>
+          </div>
+        </div>
+        <div class="s2-wood-foot">
+          <button type="button" class="s2-cta-btn" id="btnS2LanjutModal">💰 Lanjut Kumpulkan Modal</button>
+        </div>
+      </div>`;
+
+    document.body.appendChild(wrap);
+    storyModalEl = wrap;
+    storyModalOpen = true;
+    syncTouchPadVisibility();
+
+    const vid = wrap.querySelector("#s2TeaserVideo");
+    const fallback = wrap.querySelector("#s2VideoFallback");
+    const showVideoFallback = () => {
+      if (vid) vid.classList.add("hidden");
+      if (fallback) fallback.classList.remove("hidden");
+    };
+    if (vid) {
+      vid.addEventListener("error", showVideoFallback);
+      const srcEl = vid.querySelector("source");
+      if (srcEl) srcEl.addEventListener("error", showVideoFallback);
+    }
+
+    const closeFn = () => closeStoryModal();
+    wrap.addEventListener("click", (e) => {
+      if (e.target === wrap) closeFn();
+    });
+    wrap.querySelector("#btnCloseS2X").onclick = closeFn;
+    wrap.querySelector("#btnS2LanjutModal").onclick = closeFn;
+  }
+
+  function checkDebtMilestones() {
+    if (!state || typeof state !== "object") return null;
+    const debtTotal = E.debtTotal || D.CONFIG.UTANG_AWAL || 10000000;
+    state.utang = Math.max(0, Number(state.utang) || 0);
+
+    // Urutan pengecekan dari paling klimaks agar TIDAK terjadi tumpukan pop-up
+    if (state.utang <= 0 && state.debtPaidOffShown === false) {
+      state.utang = 0;
+      state.utangLunas = true;
+      state.sudahPopupLunas = true;
+      state.debtPaidOffShown = true;
+      state.season2TeaserUnlocked = true;
+      state.spoiler50Shown = true;
+      state.spoiler25Shown = true;
+      E.saveGame(state, E.getActiveSlot(), { immediate: true });
+      if (overlayOpen) closeOverlay();
+      openSeason2TeaserModal();
+      return "paid_off";
+    } else if (state.utang <= debtTotal * 0.25 && state.spoiler25Shown === false) {
+      state.spoiler25Shown = true;
+      state.spoiler50Shown = true;
+      E.saveGame(state, E.getActiveSlot(), { immediate: true });
+      openDartoSpoilerModal(
+        "Tinggal sedikit lagi bebas utang! Aku sudah pegang brosur Ruko Antik Pusat Kota. Bahkan di pinggiran kota ada lahan rumah tua penuh rongsokan yang bisa kamu renovasi sendiri nanti!"
+      );
+      return "spoiler_25";
+    } else if (state.utang <= debtTotal * 0.50 && state.spoiler50Shown === false) {
+      state.spoiler50Shown = true;
+      E.saveGame(state, E.getActiveSlot(), { immediate: true });
+      openDartoSpoilerModal(
+        "Lumayan juga insting barang antikmu! Setengah utang sudah lewat. Kalau beres nanti, aku kenalin ke kolektor di Pusat Kota. Ada ruko kosong yang cocok buatmu!"
+      );
+      return "spoiler_50";
+    }
+    return null;
+  }
+
   function openUtangLunasOverlay() {
-    showOverlay(`
-      <div class="comic-card card-md shop-modal" style="width:min(540px,94vw)">
-        <div class="shop-head">
-          <h2 class="shop-title">🏆 UTANG WARISAN LUNAS!</h2>
-          <button class="shop-close-btn" id="btnCloseOverlay">✕ Tutup</button>
+    openSeason2TeaserModal();
+  }
+
+  function openAdminTestModal() {
+    if (!isLocalAdminAllowed) return;
+    closeStoryModal();
+    const debtTotal = E.debtTotal || D.CONFIG.UTANG_AWAL || 10000000;
+    const flagPill = (ok) =>
+      `<span class="adm-flag-pill ${ok ? "is-on" : ""}">${ok ? "TRUE" : "FALSE"}</span>`;
+
+    const wrap = document.createElement("div");
+    wrap.className = "story-modal-backdrop adm-backdrop";
+    wrap.setAttribute("role", "dialog");
+    wrap.setAttribute("aria-modal", "true");
+    wrap.innerHTML = `
+      <div class="adm-wood-modal">
+        <div class="s2-wood-head">
+          <div class="s2-head-left">
+            <span class="s2-head-kicker">🛠️ MODE PENGUJIAN • SIMULATOR PASAR LOAK</span>
+            <h2 class="s2-head-title">PANEL ADMIN UJI COBA</h2>
+          </div>
+          <button type="button" class="s2-close-x" id="btnCloseAdmX" aria-label="Tutup">✕ Tutup</button>
         </div>
-        <div class="shop-body" style="text-align:center">
-          <div style="font-size:3rem;margin:4px 0 8px">🎉🏪✨</div>
-          <p style="font-size:0.98rem;line-height:1.55;color:#2b1a0c;margin:0 0 16px">
-            <b>Selamat! Lapak Sidomulyo kini sepenuhnya milikmu.</b><br>
-            Terus berburu barang langka, restorasi, dan kumpulkan uang sebanyak-banyaknya!<br>
-            <span class="muted">(Ekspansi Kota &amp; Pedesaan hadir di Season 2).</span>
-          </p>
-          <button class="shop-cta-gold mystery-cta" id="btnLanjutKumpul">💰 Lanjut Main &amp; Kumpulkan Uang</button>
+        <div class="s2-parchment-body adm-body">
+          <div class="adm-stats-box">
+            <div class="adm-stat-row"><span>Uang Tunai</span><b>${E.formatRp(state.uang || 0)}</b></div>
+            <div class="adm-stat-row"><span>Sisa Utang</span><b>${E.formatRp(state.utang || 0)} / ${E.formatRp(debtTotal)}</b></div>
+            <div class="adm-stat-row"><span>Level &amp; Energi</span><b>Lv.${state.level || 1} • ⚡${state.energi || 0}/${E.energiMaks(state)}</b></div>
+            <div class="adm-flags-grid">
+              <div class="adm-flag-item"><span>spoiler50Shown</span>${flagPill(!!state.spoiler50Shown)}</div>
+              <div class="adm-flag-item"><span>spoiler25Shown</span>${flagPill(!!state.spoiler25Shown)}</div>
+              <div class="adm-flag-item"><span>debtPaidOffShown</span>${flagPill(!!state.debtPaidOffShown)}</div>
+              <div class="adm-flag-item"><span>season2TeaserUnlocked</span>${flagPill(!!state.season2TeaserUnlocked)}</div>
+            </div>
+          </div>
+
+          <div class="adm-section-title">💰 Modal &amp; Progres Cepat</div>
+          <div class="adm-btn-grid">
+            <button type="button" class="adm-btn is-gold" id="admAddMoney">+Rp10.000.000 Uang</button>
+            <button type="button" class="adm-btn" id="admFullEnergy">⚡ Energi Penuh</button>
+            <button type="button" class="adm-btn" id="admAddLevel">⭐ +5 Level</button>
+            <button type="button" class="adm-btn" id="admGoSignpost">🏙️ Jalan ke Papan Kota</button>
+          </div>
+
+          <div class="adm-section-title">📜 Uji Coba Milestone Utang &amp; Season 2</div>
+          <div class="adm-btn-grid">
+            <button type="button" class="adm-btn" id="admDebt50">📉 Set Utang 50% (Rp5 Jt)</button>
+            <button type="button" class="adm-btn" id="admDebt25">📉 Set Utang 25% (Rp2,5 Jt)</button>
+            <button type="button" class="adm-btn is-green" id="admDebt0">🏆 Lunasi Utang (Rp0)</button>
+            <button type="button" class="adm-btn is-gold" id="admOpenTeaser">🎬 Preview Modal Season 2</button>
+          </div>
+
+          <div class="adm-section-title">🔄 Reset Pengujian</div>
+          <button type="button" class="adm-btn is-danger adm-btn-full" id="admResetFlags">
+            🔄 Reset Utang ke Rp10.000.000 &amp; Semua Flag Milestone (FALSE)
+          </button>
         </div>
-      </div>`);
-    $("btnCloseOverlay").onclick = closeOverlay;
-    $("btnLanjutKumpul").onclick = closeOverlay;
+      </div>`;
+
+    document.body.appendChild(wrap);
+    storyModalEl = wrap;
+    storyModalOpen = true;
+    syncTouchPadVisibility();
+
+    const ensureInGame = () => {
+      if (!inGameSession) {
+        inGameSession = true;
+        guestTutorialDone = true;
+        world.resetPosition();
+        world.spawnAmbientWalkers();
+      }
+      if (overlayOpen && (activeOverlayKind === "menu" || activeOverlayKind === "slots-menu" || activeOverlayKind === "auth")) {
+        closeOverlay();
+      }
+    };
+
+    const commit = (msg) => {
+      ensureInGame();
+      E.saveGame(state, E.getActiveSlot(), { immediate: true });
+      render();
+      if (msg) showToast(msg);
+    };
+
+    wrap.addEventListener("click", (e) => {
+      if (e.target === wrap) closeStoryModal();
+    });
+    wrap.querySelector("#btnCloseAdmX").onclick = closeStoryModal;
+
+    wrap.querySelector("#admAddMoney").onclick = () => {
+      state.uang = (Number(state.uang) || 0) + 10000000;
+      commit("🛠️ Admin: +Rp10.000.000 ditambahkan.");
+      openAdminTestModal();
+    };
+    wrap.querySelector("#admFullEnergy").onclick = () => {
+      state.energi = E.energiMaks(state);
+      commit("🛠️ Admin: Energi diisi penuh.");
+      openAdminTestModal();
+    };
+    wrap.querySelector("#admAddLevel").onclick = () => {
+      state.level = (Number(state.level) || 1) + 5;
+      commit(`🛠️ Admin: Level naik menjadi Lv.${state.level}.`);
+      openAdminTestModal();
+    };
+    wrap.querySelector("#admGoSignpost").onclick = () => {
+      ensureInGame();
+      closeStoryModal();
+      if (overlayOpen) closeOverlay();
+      world.walkToStation("pusat_kota", true);
+      showToast("🏙️ Berjalan menuju Papan Pusat Kota di ujung kanan map...");
+    };
+    wrap.querySelector("#admDebt50").onclick = () => {
+      state.utang = Math.round(debtTotal * 0.5);
+      state.utangLunas = false;
+      state.spoiler50Shown = false;
+      commit("🛠️ Admin: Sisa utang diset ke Rp5.000.000 (50%).");
+      closeStoryModal();
+      checkDebtMilestones();
+    };
+    wrap.querySelector("#admDebt25").onclick = () => {
+      state.utang = Math.round(debtTotal * 0.25);
+      state.utangLunas = false;
+      state.spoiler25Shown = false;
+      commit("🛠️ Admin: Sisa utang diset ke Rp2.500.000 (25%).");
+      closeStoryModal();
+      checkDebtMilestones();
+    };
+    wrap.querySelector("#admDebt0").onclick = () => {
+      state.utang = 0;
+      state.debtPaidOffShown = false;
+      commit("🛠️ Admin: Utang dilunasi (Rp0)!");
+      closeStoryModal();
+      checkDebtMilestones();
+    };
+    wrap.querySelector("#admOpenTeaser").onclick = () => {
+      ensureInGame();
+      openSeason2TeaserModal();
+    };
+    wrap.querySelector("#admResetFlags").onclick = () => {
+      state.utang = debtTotal;
+      state.utangLunas = false;
+      state.sudahPopupLunas = false;
+      state.spoiler50Shown = false;
+      state.spoiler25Shown = false;
+      state.debtPaidOffShown = false;
+      state.season2TeaserUnlocked = false;
+      commit("🛠️ Admin: Utang & seluruh flag milestone direset.");
+      openAdminTestModal();
+    };
   }
 
   function openSanksiPenagihOverlay(sanksi) {
@@ -2429,8 +2802,12 @@
         showToast(res.pesan);
         E.saveGame(state, E.getActiveSlot(), { immediate: Boolean(res.ok) });
         render();
-        if (res.tampilPopupLunas) openUtangLunasOverlay();
-        else openKasirOverlay();
+        if (res.ok) {
+          const milestone = checkDebtMilestones();
+          if (milestone !== "paid_off") openKasirOverlay();
+        } else {
+          openKasirOverlay();
+        }
       };
     }
     if ($("btnPinjamDarurat")) {
@@ -2686,6 +3063,9 @@
     if (isNew) {
       const sudahTut = DB?.isAuthenticated() ? !!DB.getUser()?.tutorial_done : guestTutorialDone;
       if (!sudahTut) openTutorialOverlay(0);
+    } else {
+      // Pengecekan 1x aman setelah load game untuk milestone utang & unlock Season 2
+      checkDebtMilestones();
     }
   }
 
@@ -2998,6 +3378,14 @@
               <span class="choice-sub">${isAuth ? "Pilih slot untuk memulai dari Hari #1" : "Bisa disinkronkan ke akun Supabase kapan saja saat Login"}</span>
             </button>
             ${
+              isLocalAdminAllowed
+                ? `<button class="choice-btn" id="btnMenuAdminTest">
+                    🛠️ Masuk Mode Uji Coba Admin
+                    <span class="choice-sub">Khusus lokal (tersembunyi di publik) — langsung buka Panel Admin Uji Coba</span>
+                  </button>`
+                : ""
+            }
+            ${
               isAuth
                 ? `<button class="choice-btn" id="btnMenuProfile">👤 Profil Akun &amp; Player ID (${esc(user.player_id || "-")})</button>
                    <button class="choice-btn danger" id="btnMenuLogout">🚪 Ganti Akun / Logout (@${esc(user.username)})</button>`
@@ -3029,6 +3417,13 @@
         enterGame(E.startNewInSlot(1), { isNew: true, slotNum: 1 });
       }
     };
+    if ($("btnMenuAdminTest")) {
+      $("btnMenuAdminTest").onclick = () => {
+        guestTutorialDone = true;
+        enterGame(E.startNewInSlot(1), { isNew: true, slotNum: 1 });
+        openAdminTestModal();
+      };
+    }
     if ($("btnMenuProfile")) {
       $("btnMenuProfile").onclick = () => openAccountProfileOverlay();
     }
@@ -4034,6 +4429,13 @@
   };
   $("btnTren").onclick = openTrenOverlay;
   $("btnKatalog").onclick = () => openKatalogOverlay("katalog");
+  if (isLocalAdminAllowed) {
+    if ($("btnAdminTest")) {
+      $("btnAdminTest").classList.remove("hidden");
+      $("btnAdminTest").onclick = openAdminTestModal;
+    }
+    if ($("mmAdminTestItem")) $("mmAdminTestItem").classList.remove("hidden");
+  }
   $("btnReset").onclick = () => {
     const slotNum = E.getActiveSlot();
     if (confirm(`Ulangi permainan di Slot ${slotNum} dari Hari #1?`)) {

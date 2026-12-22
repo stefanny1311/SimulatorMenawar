@@ -10,6 +10,7 @@ window.Loak = window.Loak || {};
 window.Loak.Engine = (() => {
   const D = window.Loak.DATA;
   const C = D.CONFIG;
+  const debtTotal = C.UTANG_AWAL || 10000000;
 
   // --- Helper Matematika & Format ---
   const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -54,6 +55,10 @@ window.Loak.Engine = (() => {
       lastRewardedVersion: "",
       utangLunas: false,
       sudahPopupLunas: false,
+      spoiler50Shown: false,
+      spoiler25Shown: false,
+      debtPaidOffShown: false,
+      season2TeaserUnlocked: false,
       hariTanpaCicil: 0,
       cicilanPeriodeIni: 0,
       gagalCicilan: 0,
@@ -1833,7 +1838,7 @@ window.Loak.Engine = (() => {
     if (bayar > state.uang) return { ok: false, pesan: "Uang tidak cukup." };
 
     state.uang -= bayar;
-    state.utang -= bayar;
+    state.utang = Math.max(0, state.utang - bayar);
     state.ringkasanHari.pengeluaran += bayar;
     state.ringkasanHari.cicilanDibayar = (state.ringkasanHari.cicilanDibayar || 0) + bayar;
     state.cicilanPeriodeIni = (state.cicilanPeriodeIni || 0) + bayar;
@@ -2030,8 +2035,13 @@ window.Loak.Engine = (() => {
     if (typeof parsed.cicilanPeriodeIni !== "number") parsed.cicilanPeriodeIni = 0;
     if (typeof parsed.level !== "number" || parsed.level < 1) parsed.level = 1;
     if (typeof parsed.xp !== "number" || parsed.xp < 0) parsed.xp = 0;
-    if (typeof parsed.utangLunas !== "boolean") parsed.utangLunas = (parsed.utang || 0) <= 0;
+    parsed.utang = Math.max(0, Number(parsed.utang) || 0);
+    if (typeof parsed.utangLunas !== "boolean") parsed.utangLunas = parsed.utang <= 0;
     if (typeof parsed.sudahPopupLunas !== "boolean") parsed.sudahPopupLunas = parsed.utangLunas;
+    if (typeof parsed.spoiler50Shown !== "boolean") parsed.spoiler50Shown = false;
+    if (typeof parsed.spoiler25Shown !== "boolean") parsed.spoiler25Shown = false;
+    if (typeof parsed.debtPaidOffShown !== "boolean") parsed.debtPaidOffShown = false;
+    if (typeof parsed.season2TeaserUnlocked !== "boolean") parsed.season2TeaserUnlocked = false;
     parsed.statusAkhir = null; // Season 1 terus berlanjut tanpa layar Win/Game Over
     if (parsed.pasar && typeof parsed.pasar.tutupMalam !== "boolean") parsed.pasar.tutupMalam = false;
     parsed.upgrades = { energi: 0, etalase: 0, stok: 0, inspeksi: 0, bengkel: 0, lampu_tenda: 0, lidah_emas: 0, ...(parsed.upgrades || {}) };
@@ -2202,6 +2212,7 @@ window.Loak.Engine = (() => {
   }
 
   return {
+    debtTotal,
     clamp, lerp, sigmoid, randomInt, roundRp, formatRp, formatJam,
     createInitialState, energiMaks, kapStok, kapEtalase, jamTutupMaks, xpUntukLevel, totalBarangDimiliki,
     isTutupMalam, majukanWaktu,
