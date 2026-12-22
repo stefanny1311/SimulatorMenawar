@@ -893,12 +893,19 @@
               btn.textContent = "🏛️ Masuk Stage 2 (Ruko Kota)";
               btn.onclick = () => {
                 if (!canAccessStage2()) {
-                  showToast(getStage2LockReason());
+                  if (hasValidAccountSession() && isSeason2PremiereLive() && isSeason2TeaserWatched() && !state?.utangLunas && (Number(state?.utang) || 0) > 0) {
+                    openStage2DebtLockedPopup();
+                  } else {
+                    showToast(getStage2LockReason());
+                  }
                   return;
                 }
                 enterStage2Scene();
               };
               foot.insertBefore(btn, foot.firstChild);
+            }
+            if (!canAccessStage2() && hasValidAccountSession() && !state?.utangLunas && (Number(state?.utang) || 0) > 0) {
+              setTimeout(() => openStage2DebtLockedPopup(), 450);
             }
           }
         },
@@ -977,7 +984,11 @@
     const closeFn = () => closeStoryModal();
     const handleEnterStage2 = () => {
       if (!canAccessStage2()) {
-        showToast(getStage2LockReason());
+        if (hasValidAccountSession() && isSeason2PremiereLive() && isSeason2TeaserWatched() && !state?.utangLunas && (Number(state?.utang) || 0) > 0) {
+          openStage2DebtLockedPopup();
+        } else {
+          showToast(getStage2LockReason());
+        }
         return;
       }
       enterStage2Scene();
@@ -2057,6 +2068,59 @@
     E.saveGame(state, E.getActiveSlot(), { immediate: true });
     render();
     showToast("↩️ Kembali ke Pasar Loak Sidomulyo.");
+  }
+
+  function openStage2DebtLockedPopup() {
+    closeStoryModal();
+    const total = E.debtTotal || D.CONFIG.UTANG_AWAL || 10000000;
+    const sisa = Math.max(0, Number(state?.utang) || 0);
+    const paidPct = Math.max(0, Math.min(100, Math.round(((total - sisa) / Math.max(1, total)) * 100)));
+
+    const wrap = document.createElement("div");
+    wrap.className = "story-modal-backdrop darto-backdrop";
+    wrap.setAttribute("role", "dialog");
+    wrap.setAttribute("aria-modal", "true");
+    wrap.setAttribute("aria-labelledby", "s2DebtLockTitle");
+    wrap.innerHTML = `
+      <div class="darto-dialog-card">
+        <div class="darto-dialog-head">
+          <div class="darto-head-title" id="s2DebtLockTitle">🔒 STAGE 2 BELUM TERBUKA</div>
+          <button type="button" class="s2-close-x" id="btnCloseDebtLockX" aria-label="Tutup">✕</button>
+        </div>
+        <div class="s2-parchment-body" style="gap:10px;text-align:center">
+          <div style="font-size:2.4rem;line-height:1">📋💰</div>
+          <div class="darto-badge" style="align-self:center">Misi Utama Stage 1</div>
+          <p class="darto-speech-txt" style="margin:0">
+            Kamu sudah menonton cuplikan Season 2! Untuk masuk ke <b>Stage 2 (Balai Lelang Pusat Kota)</b>, selesaikan tugas utamamu terlebih dahulu yaitu <b>melunasi seluruh utang warisan</b> di Pasar Loak Sidomulyo.
+          </p>
+          <div class="st2-card" style="text-align:left">
+            <div style="display:flex;justify-content:space-between;font-size:0.8rem;font-weight:800;color:#4a2a0f">
+              <span>Sisa Utang: <b style="color:#9b1c1c">${E.formatRp(sisa)}</b></span>
+              <span>${paidPct}% Lunas</span>
+            </div>
+            <div class="st2-prog"><div class="st2-prog-fill" style="width:${paidPct}%"></div></div>
+          </div>
+        </div>
+        <div class="s2-wood-foot" style="gap:8px;flex-wrap:wrap">
+          <button type="button" class="s2-cta-btn" id="btnDebtLockGoKasir" style="flex:1;min-width:170px">📒 Bayar Utang Sekarang</button>
+          <button type="button" class="adm-btn" id="btnDebtLockLater" style="padding:10px 14px">Nanti Dulu</button>
+        </div>
+      </div>`;
+
+    document.body.appendChild(wrap);
+    storyModalEl = wrap;
+    storyModalOpen = true;
+    syncTouchPadVisibility();
+
+    wrap.querySelector("#btnCloseDebtLockX").onclick = closeStoryModal;
+    wrap.querySelector("#btnDebtLockLater").onclick = closeStoryModal;
+    wrap.querySelector("#btnDebtLockGoKasir").onclick = () => {
+      closeStoryModal();
+      openKasirOverlay();
+    };
+    wrap.addEventListener("click", (e) => {
+      if (e.target === wrap) closeStoryModal();
+    });
   }
 
   function getStage2LockReason() {
