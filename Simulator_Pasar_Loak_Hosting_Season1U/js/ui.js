@@ -1078,6 +1078,9 @@
           <button type="button" class="adm-btn is-gold adm-btn-full" id="admEnterStage2">
             🏛️ Masuk Stage 2: Ruko &amp; Galeri Pusat Kota (Khusus Admin)
           </button>
+          <button type="button" class="adm-btn is-green adm-btn-full" id="admCallSanta">
+            🎅 Panggil Santa Claus (+Rp10.000 &amp; +1 💎)
+          </button>
 
           <div class="adm-section-title">📜 Uji Coba Milestone Utang &amp; Season 2</div>
           <div class="adm-btn-grid">
@@ -1154,6 +1157,11 @@
     wrap.querySelector("#admEnterStage2").onclick = () => {
       ensureInGame();
       enterStage2Scene();
+    };
+    wrap.querySelector("#admCallSanta").onclick = () => {
+      ensureInGame();
+      closeStoryModal();
+      spawnSantaVisit({ force: true });
     };
     wrap.querySelector("#admDebt50").onclick = () => {
       state.utang = Math.round(debtTotal * 0.5);
@@ -6014,6 +6022,158 @@
     await E.saveGame(state, E.getActiveSlot(), { immediate: true });
     openSlotsOverlay({ mode: "save", fromMenu: false });
   };
+  let santaVisitEl = null;
+  let santaClaimInFlight = false;
+  let santaWatcherTimer = null;
+
+  function hasClaimedSantaOnce() {
+    return Boolean(state && (state.santaGiftClaimed === true || (Number(state.santaGiftLastDay) || 0) > 0));
+  }
+
+  function spawnSantaVisit({ force = false } = {}) {
+    if (santaVisitEl || !inGameSession || !state) return;
+    const isDec = new Date().getMonth() === 11;
+    if (!force && !isDec) return;
+    if (!force && hasClaimedSantaOnce()) return;
+
+    const host = document.querySelector(".stage-wrap") || document.body;
+    const el = document.createElement("div");
+    el.className = "santa-visit-wrap is-walking-in";
+    el.id = "santaVisit";
+    el.innerHTML = `
+      <div class="santa-gift-card" role="dialog" aria-label="Hadiah Natal dari Santa Claus">
+        <div class="santa-card-top">
+          <div class="santa-medallion">
+            <img src="assets/santa_claus.jpg" alt="Santa Claus" class="santa-medallion-img" />
+          </div>
+          <div>
+            <div class="santa-gift-title">Ho Ho Ho! Hadiah Natal!</div>
+            <div class="santa-gift-sub">Santa datang 1× khusus untukmu!</div>
+          </div>
+        </div>
+        <div class="santa-gift-rewards">
+          <span>💰 <b>+Rp10.000</b></span>
+          <span>💎 <b>+1 Diamond</b></span>
+        </div>
+        <button type="button" class="santa-claim-btn" id="btnClaimSanta">🎁 Terima Hadiah</button>
+      </div>
+      <div class="santa-figure" aria-hidden="true">
+        <svg viewBox="0 0 64 82" class="santa-walk-svg">
+          <ellipse cx="32" cy="75" rx="18" ry="5" fill="rgba(22,10,4,0.38)"/>
+          <!-- Karung hadiah di punggung -->
+          <path d="M40 30 Q58 26 57 48 Q56 59 42 56 Z" fill="#9c6f3e" stroke="#3b2310" stroke-width="2.4"/>
+          <rect x="46" y="21" width="9" height="9" rx="1.5" fill="#facc15" stroke="#3b2310" stroke-width="1.8" transform="rotate(10 50 25)"/>
+          <rect x="42" y="18" width="5" height="11" rx="2.5" fill="#fffdf8" stroke="#3b2310" stroke-width="1.6" transform="rotate(-18 44 23)"/>
+          <path d="M41 21 L45 25" stroke="#dc2626" stroke-width="2"/>
+          <!-- Sepatu & kaki -->
+          <rect x="22" y="55" width="8" height="18" rx="3.5" fill="#2b1e16" stroke="#1f140d" stroke-width="2.2" class="santa-leg-a"/>
+          <rect x="33" y="55" width="8" height="18" rx="3.5" fill="#2b1e16" stroke="#1f140d" stroke-width="2.2" class="santa-leg-b"/>
+          <!-- Badan mantel merah -->
+          <rect x="17" y="30" width="29" height="28" rx="11" fill="#cc2929" stroke="#3b1d12" stroke-width="2.5"/>
+          <rect x="28.5" y="31" width="6" height="26" fill="#fffdf8"/>
+          <rect x="16" y="45" width="31" height="5.5" rx="2" fill="#2b1e16" stroke="#1f140d" stroke-width="1.5"/>
+          <rect x="27" y="44" width="9" height="7.5" rx="1.5" fill="#facc15" stroke="#5c3a08" stroke-width="1.6"/>
+          <rect x="16" y="53" width="31" height="5.5" rx="3" fill="#fffdf8" stroke="#3b1d12" stroke-width="1.6"/>
+          <!-- Lengan & kado -->
+          <rect x="9" y="34" width="9" height="15" rx="4.5" fill="#b82222" stroke="#3b1d12" stroke-width="2.2" class="santa-arm-a"/>
+          <rect x="4" y="29" width="10" height="10" rx="2" fill="#f59e0b" stroke="#3b1d12" stroke-width="1.8"/>
+          <rect x="8" y="29" width="2" height="10" fill="#dc2626"/>
+          <rect x="4" y="33" width="10" height="2" fill="#dc2626"/>
+          <!-- Kepala & jenggot putih -->
+          <circle cx="31.5" cy="19" r="11" fill="#f2c4a0" stroke="#3b1d12" stroke-width="2.4"/>
+          <path d="M21 20 Q20 38 31.5 39 Q43 38 42 20 Q36 27 31.5 24 Q27 27 21 20 Z" fill="#fffdf8" stroke="#3b1d12" stroke-width="2"/>
+          <circle cx="27.5" cy="17.5" r="1.4" fill="#2b1b12"/>
+          <circle cx="34.5" cy="17.5" r="1.4" fill="#2b1b12"/>
+          <circle cx="31" cy="20.5" r="2.2" fill="#e07a6a"/>
+          <!-- Topi Santa -->
+          <path d="M20 14 Q28 -2 46 11 L43 16 Z" fill="#cc2929" stroke="#3b1d12" stroke-width="2.2"/>
+          <rect x="19" y="11" width="25" height="5.5" rx="3" fill="#fffdf8" stroke="#3b1d12" stroke-width="2"/>
+          <circle cx="46" cy="13" r="4" fill="#fffdf8" stroke="#3b1d12" stroke-width="1.8"/>
+        </svg>
+      </div>`;
+
+    host.appendChild(el);
+    santaVisitEl = el;
+    // Animasi berjalan pelan menuju pemain lalu berhenti sambil melambai
+    requestAnimationFrame(() => el.classList.add("is-arrived"));
+    setTimeout(() => {
+      if (santaVisitEl === el) el.classList.remove("is-walking-in");
+    }, 2800);
+
+    const dismissSanta = () => {
+      if (!santaVisitEl) return;
+      const node = santaVisitEl;
+      node.classList.remove("is-arrived");
+      node.classList.add("is-leaving");
+      santaVisitEl = null;
+      setTimeout(() => {
+        if (node.parentNode) node.parentNode.removeChild(node);
+      }, 1400);
+    };
+
+    const claimBtn = el.querySelector("#btnClaimSanta");
+    if (claimBtn) {
+      claimBtn.onclick = async () => {
+        if (santaClaimInFlight) return;
+        santaClaimInFlight = true;
+        claimBtn.disabled = true;
+        claimBtn.textContent = "⏳ Mengambil hadiah...";
+
+        try {
+          if (!force && hasClaimedSantaOnce()) {
+            showToast("🎅 Hadiah Santa hanya datang 1 kali dan sudah kamu terima!");
+            dismissSanta();
+            return;
+          }
+
+          state.uang = (Number(state.uang) || 0) + 10000;
+          if (state.ringkasanHari) {
+            state.ringkasanHari.pemasukan = (state.ringkasanHari.pemasukan || 0) + 10000;
+          }
+          state.santaGiftLastDay = Math.max(1, Math.floor(Number(state.hari) || 1));
+          state.santaGiftClaimed = true;
+
+          // Sinkronkan +1 Diamond ke Supabase jika sudah login akun
+          if (DB?.isAuthenticated?.() && typeof DB.adjustDiamond === "function") {
+            const dRes = await DB.adjustDiamond(1, "hadiah_natal_santa");
+            if (dRes?.ok && typeof dRes.diamond === "number") {
+              state.diamond = dRes.diamond;
+            } else {
+              state.diamond = (Number(state.diamond) || 0) + 1;
+            }
+          } else {
+            state.diamond = (Number(state.diamond) || 0) + 1;
+          }
+
+          await E.saveGame(state, E.getActiveSlot(), { immediate: true });
+          renderTopBar();
+          if (stage2SceneEl) renderStage2Scene();
+          showToast("🎅 Ho Ho Ho! Santa memberi +Rp10.000 & +1 💎 Diamond!");
+        } finally {
+          santaClaimInFlight = false;
+          dismissSanta();
+        }
+      };
+    }
+  }
+
+  function startSantaWatcher() {
+    if (santaWatcherTimer) return;
+    let inGameSec = 0;
+    santaWatcherTimer = setInterval(() => {
+      if (!inGameSession || !state) { inGameSec = 0; return; }
+      if (new Date().getMonth() !== 11) return;
+      if (overlayOpen || storyModalOpen || santaVisitEl) return;
+      if (hasClaimedSantaOnce()) return;
+      inGameSec += 1;
+      if (inGameSec >= 12) {
+        inGameSec = 0;
+        spawnSantaVisit();
+      }
+    }, 1000);
+  }
+  startSantaWatcher();
+
   function startSeason2LiveWatcher() {
     if (s2LiveWatcherTimer) return;
     const check = () => {
@@ -6127,7 +6287,15 @@
     overlay.classList.remove("hidden");
     const btn = $("btnForceReload");
     if (btn) {
-      btn.onclick = () => {
+      btn.onclick = async () => {
+        btn.disabled = true;
+        btn.textContent = "⏳ Menyimpan progres sebelum memuat ulang...";
+        try {
+          if (inGameSession && state && DB?.isAuthenticated?.()) {
+            await E.saveGame(state, E.getActiveSlot(), { immediate: true });
+            if (typeof DB.flushPendingSave === "function") await DB.flushPendingSave();
+          }
+        } catch (_) {}
         location.href = location.pathname + "?v=" + Date.now();
       };
     }

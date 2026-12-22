@@ -7673,6 +7673,187 @@ body.xmas-theme .quest-banner {
   border-color: #6b241e;
   box-shadow: 0 5px 14px rgba(56, 16, 12, 0.25);
 }
+
+/* Event Santa Claus Menghampiri Pemain (+Rp10.000 & +1 Diamond) */
+.santa-visit-wrap {
+  position: absolute;
+  bottom: 92px;
+  right: 22px;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  transform: translateX(360px);
+  opacity: 0;
+  transition: transform 2.4s cubic-bezier(0.22, 0.8, 0.32, 1), opacity 0.4s ease;
+  pointer-events: none;
+}
+.santa-visit-wrap.is-arrived {
+  transform: translateX(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+.santa-visit-wrap.is-leaving {
+  transform: translateX(420px);
+  opacity: 0;
+  transition: transform 1.2s ease-in, opacity 0.6s ease 0.5s;
+  pointer-events: none;
+}
+.santa-figure {
+  width: 78px;
+  height: 98px;
+  flex-shrink: 0;
+  margin-right: 12px;
+  transform-origin: 50% 92%;
+  animation: santaIdleBob 1.1s infinite ease-in-out;
+}
+.santa-walk-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  filter: drop-shadow(0 6px 8px rgba(18, 8, 2, 0.42));
+}
+.santa-visit-wrap.is-walking-in .santa-figure {
+  animation: santaWalkStep 0.44s infinite ease-in-out;
+}
+.santa-visit-wrap.is-walking-in .santa-leg-a {
+  transform-box: fill-box;
+  transform-origin: 50% 10%;
+  animation: st2LegA 0.44s infinite ease-in-out;
+}
+.santa-visit-wrap.is-walking-in .santa-leg-b {
+  transform-box: fill-box;
+  transform-origin: 50% 10%;
+  animation: st2LegB 0.44s infinite ease-in-out;
+}
+.santa-visit-wrap.is-walking-in .santa-arm-a {
+  transform-box: fill-box;
+  transform-origin: 50% 12%;
+  animation: st2ArmA 0.44s infinite ease-in-out;
+}
+.santa-visit-wrap.is-leaving .santa-figure {
+  animation: santaWalkStep 0.4s infinite ease-in-out;
+  scale: -1 1;
+}
+.santa-visit-wrap.is-walking-in .santa-gift-card {
+  opacity: 0;
+  transform: scale(0.92) translateY(10px);
+  transition: opacity 0.35s ease 1.95s, transform 0.35s ease 1.95s;
+}
+.santa-visit-wrap:not(.is-walking-in) .santa-gift-card {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+@keyframes santaIdleBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+@keyframes santaWalkStep {
+  0%, 100% { transform: translateY(0) rotate(-3deg); }
+  25% { transform: translateY(-7px) rotate(0deg); }
+  50% { transform: translateY(0) rotate(3deg); }
+  75% { transform: translateY(-7px) rotate(0deg); }
+}
+.santa-gift-card {
+  width: min(248px, 68vw);
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 2.5px solid #7a231c;
+  background: linear-gradient(180deg, #fffaf0 0%, #f6e3bc 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.88),
+    0 12px 28px rgba(34, 12, 6, 0.45);
+  color: #2b1605;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  position: relative;
+}
+.santa-gift-card::after {
+  content: "";
+  position: absolute;
+  bottom: -9px;
+  right: 40px;
+  width: 14px;
+  height: 14px;
+  background: #f6e3bc;
+  border-right: 2.5px solid #7a231c;
+  border-bottom: 2.5px solid #7a231c;
+  transform: rotate(45deg);
+}
+.santa-card-top {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.santa-medallion {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 2.5px solid #d4a029;
+  outline: 2px solid #7a231c;
+  background: radial-gradient(circle at 50% 40%, #fffdf6 0%, #fde68a 100%);
+  overflow: hidden;
+  flex-shrink: 0;
+  box-shadow: 0 3px 8px rgba(56, 20, 10, 0.28);
+}
+.santa-medallion-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 18%;
+  display: block;
+}
+.santa-gift-title {
+  font-size: 0.86rem;
+  font-weight: 900;
+  color: #9b1c1c;
+  line-height: 1.15;
+}
+.santa-gift-sub {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #5c3a1a;
+  line-height: 1.25;
+}
+.santa-gift-rewards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.76rem;
+}
+.santa-gift-rewards span {
+  flex: 1;
+  text-align: center;
+  padding: 3px 7px;
+  border-radius: 7px;
+  background: #fff3c7;
+  border: 1.5px solid #c99635;
+  white-space: nowrap;
+}
+.santa-claim-btn {
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 2px solid #1e4d23;
+  background: linear-gradient(180deg, #5cc253 0%, #2f8b37 100%);
+  color: #fff;
+  font-size: 0.82rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 3px 8px rgba(18, 56, 20, 0.35);
+}
+.santa-claim-btn:hover { filter: brightness(1.06); }
+.santa-claim-btn:disabled { opacity: 0.65; cursor: wait; }
+@media (max-width: 520px) {
+  .santa-visit-wrap {
+    right: 10px;
+    bottom: 78px;
+  }
+  .santa-figure { width: 64px; height: 82px; margin-right: 6px; }
+  .santa-gift-card { width: min(228px, 72vw); padding: 8px 10px; }
+}
 .st2-scene-bg.st2-street-bg {
   object-position: center bottom;
 }

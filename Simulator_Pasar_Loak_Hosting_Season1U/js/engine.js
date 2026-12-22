@@ -72,6 +72,8 @@ window.Loak.Engine = (() => {
       punyaKacaPembesar: false,
       punyaTasBesar: false,
       bonusLelangAktif: false,
+      santaGiftLastDay: 0,
+      santaGiftClaimed: false,
       renovasiRumah: { halaman: 0, ruang_tamu: 0, kamar_tidur: 0, gudang: 0 },
       lelangAktif: null,
       hariTanpaCicil: 0,
@@ -2039,7 +2041,25 @@ window.Loak.Engine = (() => {
   const getDB = () => (window.Loak?.DB?.isAuthenticated?.() ? window.Loak.DB : null);
 
   function normalizeState(parsed) {
-    if (!parsed || parsed.version !== C.SAVE_VERSION) return null;
+    if (!parsed || typeof parsed !== "object") return null;
+    // Migrasi otomatis save lama agar data tidak pernah hilang/dihapus saat game di-update
+    if (typeof parsed.version !== "number" || parsed.version < C.SAVE_VERSION) {
+      parsed.version = C.SAVE_VERSION;
+    }
+    if (!Array.isArray(parsed.stok)) parsed.stok = [];
+    if (!Array.isArray(parsed.etalase)) parsed.etalase = [];
+    if (!parsed.katalog || typeof parsed.katalog !== "object") parsed.katalog = {};
+    if (!parsed.loreTerpicu || typeof parsed.loreTerpicu !== "object") parsed.loreTerpicu = {};
+    if (!parsed.skill || typeof parsed.skill !== "object") parsed.skill = { menilai: 5, menawar: 5, restorasi: 5, sejarah: 5 };
+    if (!parsed.pasar || typeof parsed.pasar !== "object") {
+      const tren = {};
+      for (const kat of Object.keys(D.KATEGORI)) tren[kat] = 1.0;
+      parsed.pasar = { tren, event: D.EVENTS[0], sumberAktif: null, daftarTemuan: [], tutupMalam: false };
+    }
+    if (!parsed.sore || typeof parsed.sore !== "object") {
+      parsed.sore = { sudahBuka: false, log: [], tawaranPending: [] };
+    }
+    if (!Array.isArray(parsed.log)) parsed.log = [];
     const faseMap = { berburu: "subuh", restorasi: "siang", lapak: "sore" };
     if (faseMap[parsed.fase]) parsed.fase = faseMap[parsed.fase];
     if (typeof parsed.waktuMenit !== "number") parsed.waktuMenit = C.JAM_BUKA_MENIT;
@@ -2070,6 +2090,10 @@ window.Loak.Engine = (() => {
     if (typeof parsed.punyaKacaPembesar !== "boolean") parsed.punyaKacaPembesar = false;
     if (typeof parsed.punyaTasBesar !== "boolean") parsed.punyaTasBesar = false;
     if (typeof parsed.bonusLelangAktif !== "boolean") parsed.bonusLelangAktif = false;
+    parsed.santaGiftLastDay = Math.max(0, Math.floor(Number(parsed.santaGiftLastDay) || 0));
+    if (typeof parsed.santaGiftClaimed !== "boolean") {
+      parsed.santaGiftClaimed = parsed.santaGiftLastDay > 0;
+    }
     parsed.renovasiRumah = {
       halaman: 0,
       ruang_tamu: 0,
