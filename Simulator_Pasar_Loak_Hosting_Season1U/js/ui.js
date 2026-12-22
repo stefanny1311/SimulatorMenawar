@@ -33,6 +33,7 @@
     } catch (_) {}
     return false;
   })();
+  let isAdminSession = false;
   let activeSumberId = null;
   let toastTimer = null;
   let guestTutorialDone = false;
@@ -376,9 +377,21 @@
     const denda = formatShortRp(D.CONFIG.DENDA_UTANG || D.CONFIG.JUMLAH_CICILAN);
     const sisaHari = E.sisaHariJatuhTempo(state);
     const lunas = Boolean(state.utangLunas || state.utang <= 0);
+    const inKota = state.stageAktif === "pusat_kota";
+    const repKotaLv = window.Loak?.Stage2?.hitungLevelReputasi
+      ? window.Loak.Stage2.hitungLevelReputasi(state.reputasiKota || 0).level
+      : (state.levelReputasiKota || 1);
     const segsHtml = Array.from({ length: eSegs }, (_, i) => `<span class="hud-eseg ${i < eFilled ? "on" : ""}"></span>`).join("");
 
-    const debtCardHtml = lunas
+    const debtCardHtml = inKota
+      ? `<button type="button" class="hud-card hud-debt-paid hud-clickable" id="btnHudDebt" title="${lunas ? "Utang lunas — " : ""}Reputasi Kota Lv.${repKotaLv}">
+          <span class="hud-card-ico">${lunas ? "✅" : "⭐"}</span>
+          <div class="hud-card-txt">
+            <b class="hud-card-val paid-val">${lunas ? "LUNAS ✓" : `Kota Lv.${repKotaLv}`}</b>
+            <span class="hud-card-sub paid-sub">${lunas ? `Rep Kota Lv.${repKotaLv}` : "Ruko Pusat Kota"}</span>
+          </div>
+        </button>`
+      : lunas
       ? `<button type="button" class="hud-card hud-debt-paid hud-clickable" id="btnHudDebt" title="Utang warisan sudah lunas! Klik untuk info">
           <span class="hud-card-ico">✅</span>
           <div class="hud-card-txt">
@@ -571,6 +584,7 @@
 
   const S2_WATCHED_STORAGE_KEY = "loak_s2_teaser_watched_v1";
   let s2CountdownTimer = null;
+  let activeTeaserPlayer = null;
   let s2AutoBroadcastTriggered = false;
   let s2LiveWatcherTimer = null;
 
@@ -614,6 +628,10 @@
 
   function closeStoryModal() {
     stopSeason2Countdown();
+    if (activeTeaserPlayer && typeof activeTeaserPlayer.destroy === "function") {
+      try { activeTeaserPlayer.destroy(); } catch (_) {}
+    }
+    activeTeaserPlayer = null;
     pauseSeason2Video();
     if (storyModalEl && storyModalEl.parentNode) {
       storyModalEl.parentNode.removeChild(storyModalEl);
@@ -682,7 +700,7 @@
     wrap.querySelector("#btnCloseDartoOk").onclick = closeFn;
   }
 
-  function openSeason2TeaserModal({ forcePreviewVideo = false, autoPlay = false } = {}) {
+  function openSeason2TeaserModal({ forcePreviewVideo = false, autoPlay = false, previewVideoUrl = null } = {}) {
     closeStoryModal();
     const isLive = forcePreviewVideo || isSeason2PremiereLive();
     const watched = !forcePreviewVideo && isSeason2TeaserWatched();
@@ -752,16 +770,17 @@
                         <div class="s2-cd-cell"><b id="s2CdSecs">${initCd.secsStr}</b><span>DETIK</span></div>
                       </div>
                       <span class="s2-fallback-date">Live 22 Desember Pukul 17.00 WIB • 1× Penayangan</span>
+                      ${
+                        isLocalAdminAllowed && isAdminSession
+                          ? `<button type="button" class="s2-admin-pick-inline" id="btnAdminWatchNow">▶️ Admin: Tonton Teaser Sekarang</button>`
+                          : ""
+                      }
                     </div>`
-                  : `<video id="s2TeaserVideo" class="s2-video" controls playsinline preload="metadata" poster="assets/market_bg.jpg" controlsList="nodownload">
-                      <source src="./assets/teaser_season2.mp4" type="video/mp4" />
+                  : previewVideoUrl
+                  ? `<video id="s2TeaserVideo" class="s2-video" controls playsinline preload="metadata" poster="assets/market_bg.jpg" controlsList="nodownload" src="${esc(previewVideoUrl)}">
                       Browser kamu belum mendukung pemutar video HTML5.
-                    </video>
-                    <div class="s2-video-fallback hidden" id="s2VideoFallback">
-                      <div class="s2-fallback-icon">🎞️🏙️</div>
-                      <p class="s2-fallback-msg"><em>Video teaser sedang disiapkan — nantikan cuplikan Ruko Antik Pusat Kota di Season 2!</em></p>
-                      <span class="s2-fallback-date">Jadwal Live: 22 Desember pukul 17.00 WIB • 1× Penayangan</span>
-                    </div>`
+                    </video>`
+                  : `<div id="s2CanvasHost" style="width:100%;height:100%"></div>`
               }
             </div>
             ${
@@ -773,13 +792,17 @@
 
           <div class="s2-preview-grid">
             <article class="s2-preview-card">
-              <div class="s2-card-silhouette s2-sil-city">
-                <span class="s2-sil-icon">🏛️🏙️</span>
-                <span class="s2-coming-badge">SEGERA HADIR</span>
+              <div class="s2-card-silhouette s2-sil-city" style="background:url('assets/teaser_stage2.jpg') center/cover no-repeat">
+                <span class="s2-coming-badge">${isLocalAdminAllowed && isAdminSession ? "AKSES ADMIN" : "SEGERA HADIR"}</span>
               </div>
               <div class="s2-card-info">
                 <h3 class="s2-card-title">Stage 2 — Ruko &amp; Galeri Barang Antik (Pusat Kota)</h3>
                 <p class="s2-card-desc">Lelang kota, etalase kaca sultan, workshop profesional, dan kolektor khusus.</p>
+                ${
+                  isLocalAdminAllowed && isAdminSession
+                    ? `<button type="button" class="adm-btn is-gold" id="btnS2CardEnterStage2" style="margin-top:6px;width:100%">🏛️ Admin: Masuk Stage 2 Sekarang</button>`
+                    : ""
+                }
               </div>
             </article>
 
@@ -795,7 +818,12 @@
             </article>
           </div>
         </div>
-        <div class="s2-wood-foot">
+        <div class="s2-wood-foot" style="gap:8px;flex-wrap:wrap">
+          ${
+            (isLive && watched) || (isLocalAdminAllowed && isAdminSession)
+              ? `<button type="button" class="s2-cta-btn" id="btnS2EnterStage2" style="flex:1;min-width:200px">🏛️ ${isLocalAdminAllowed && isAdminSession ? "Admin: " : ""}Masuk Stage 2 (Ruko Kota)</button>`
+              : ""
+          }
           <button type="button" class="s2-cta-btn" id="btnS2LanjutModal">${debtPaid ? "💰 Lanjut Kumpulkan Modal" : "👍 Mengerti &amp; Lanjut Main"}</button>
         </div>
       </div>`;
@@ -826,6 +854,55 @@
         if (pill) pill.textContent = `⏳ TAYANG 22 DES 17.00 WIB • ${cd.hrs}j ${cd.mins}m lagi`;
       };
       s2CountdownTimer = setInterval(tickCd, 1000);
+    }
+
+    const adminWatchNowBtn = wrap.querySelector("#btnAdminWatchNow");
+    if (adminWatchNowBtn) {
+      adminWatchNowBtn.onclick = () => {
+        openSeason2TeaserModal({ forcePreviewVideo: true, autoPlay: true });
+      };
+    }
+
+    const canvasHost = wrap.querySelector("#s2CanvasHost");
+    if (canvasHost && window.Loak?.TeaserPlayer?.create) {
+      activeTeaserPlayer = window.Loak.TeaserPlayer.create(canvasHost, {
+        autoPlay,
+        onEnded: () => {
+          if (!forcePreviewVideo) {
+            markSeason2TeaserWatched();
+            const frame = wrap.querySelector("#s2VideoFrame");
+            const pill = wrap.querySelector("#s2LivePill");
+            if (pill) pill.textContent = "✅ SUDAH DITONTON • Batas 1× Penayangan";
+            if (frame) {
+              frame.innerHTML = `
+                <div class="s2-video-fallback s2-watched-lock">
+                  <div class="s2-fallback-icon">✅🎟️</div>
+                  <p class="s2-fallback-msg"><b>Penayangan Perdana Telah Ditonton</b><br><em>Video teaser Season 2 hanya dapat diputar 1 kali saja per pemain.</em></p>
+                  <span class="s2-fallback-date">Terima kasih sudah menyaksikan!</span>
+                </div>`;
+            }
+            showToast("✅ Penayangan perdana Season 2 selesai ditonton (1× penayangan).");
+            const foot = wrap.querySelector(".s2-wood-foot");
+            if (foot && !foot.querySelector("#btnS2EnterStage2")) {
+              const btn = document.createElement("button");
+              btn.type = "button";
+              btn.className = "s2-cta-btn";
+              btn.id = "btnS2EnterStage2";
+              btn.style.flex = "1";
+              btn.style.minWidth = "200px";
+              btn.textContent = "🏛️ Masuk Stage 2 (Ruko Kota)";
+              btn.onclick = () => {
+                if (!canAccessStage2()) {
+                  showToast(getStage2LockReason());
+                  return;
+                }
+                enterStage2Scene();
+              };
+              foot.insertBefore(btn, foot.firstChild);
+            }
+          }
+        },
+      });
     }
 
     const vid = wrap.querySelector("#s2TeaserVideo");
@@ -887,7 +964,28 @@
       }
     }
 
+    const inlinePick = wrap.querySelector("#s2InlinePickVideo");
+    if (inlinePick) {
+      inlinePick.onchange = () => {
+        const f = inlinePick.files && inlinePick.files[0];
+        if (!f) return;
+        const blobUrl = URL.createObjectURL(f);
+        openSeason2TeaserModal({ forcePreviewVideo: true, autoPlay: true, previewVideoUrl: blobUrl });
+      };
+    }
+
     const closeFn = () => closeStoryModal();
+    const handleEnterStage2 = () => {
+      if (!canAccessStage2()) {
+        showToast(getStage2LockReason());
+        return;
+      }
+      enterStage2Scene();
+    };
+    const enterSt2Btn = wrap.querySelector("#btnS2EnterStage2");
+    if (enterSt2Btn) enterSt2Btn.onclick = handleEnterStage2;
+    const cardEnterSt2Btn = wrap.querySelector("#btnS2CardEnterStage2");
+    if (cardEnterSt2Btn) cardEnterSt2Btn.onclick = handleEnterStage2;
     wrap.addEventListener("click", (e) => {
       if (e.target === wrap) closeFn();
     });
@@ -938,6 +1036,7 @@
 
   function openAdminTestModal() {
     if (!isLocalAdminAllowed) return;
+    isAdminSession = true;
     closeStoryModal();
     const debtTotal = E.debtTotal || D.CONFIG.UTANG_AWAL || 10000000;
     const flagPill = (ok) =>
@@ -976,13 +1075,22 @@
             <button type="button" class="adm-btn" id="admAddLevel">⭐ +5 Level</button>
             <button type="button" class="adm-btn" id="admGoSignpost">🏙️ Jalan ke Papan Kota</button>
           </div>
+          <button type="button" class="adm-btn is-gold adm-btn-full" id="admEnterStage2">
+            🏛️ Masuk Stage 2: Ruko &amp; Galeri Pusat Kota (Khusus Admin)
+          </button>
 
           <div class="adm-section-title">📜 Uji Coba Milestone Utang &amp; Season 2</div>
           <div class="adm-btn-grid">
             <button type="button" class="adm-btn" id="admDebt50">📉 Set Utang 50% (Rp5 Jt)</button>
             <button type="button" class="adm-btn" id="admDebt25">📉 Set Utang 25% (Rp2,5 Jt)</button>
             <button type="button" class="adm-btn is-green" id="admDebt0">🏆 Lunasi Utang (Rp0)</button>
-            <button type="button" class="adm-btn is-gold" id="admOpenTeaser">🎬 Preview Modal Season 2</button>
+            <button type="button" class="adm-btn is-gold" id="admOpenTeaser">🎬 Preview Video Season 2</button>
+          </div>
+
+          <div class="adm-btn-grid" style="margin-top:-2px">
+            <button type="button" class="adm-btn is-gold" id="admPlayNowAuto">▶️ Tes Autoplay Sekarang</button>
+            <label class="adm-btn" for="admPickVideo" style="cursor:pointer;display:flex;align-items:center;justify-content:center">📁 Pilih Video Lokal (.mp4)</label>
+            <input type="file" id="admPickVideo" accept="video/mp4,video/webm,video/*" style="display:none" />
           </div>
 
           <div class="adm-section-title">🔄 Reset Pengujian</div>
@@ -1043,6 +1151,10 @@
       world.walkToStation("pusat_kota", true);
       showToast("🏙️ Berjalan menuju Papan Pusat Kota di ujung kanan map...");
     };
+    wrap.querySelector("#admEnterStage2").onclick = () => {
+      ensureInGame();
+      enterStage2Scene();
+    };
     wrap.querySelector("#admDebt50").onclick = () => {
       state.utang = Math.round(debtTotal * 0.5);
       state.utangLunas = false;
@@ -1070,6 +1182,20 @@
       ensureInGame();
       openSeason2TeaserModal({ forcePreviewVideo: true });
     };
+    wrap.querySelector("#admPlayNowAuto").onclick = () => {
+      ensureInGame();
+      openSeason2TeaserModal({ forcePreviewVideo: true, autoPlay: true });
+    };
+    const fileInput = wrap.querySelector("#admPickVideo");
+    if (fileInput) {
+      fileInput.onchange = () => {
+        const f = fileInput.files && fileInput.files[0];
+        if (!f) return;
+        const blobUrl = URL.createObjectURL(f);
+        ensureInGame();
+        openSeason2TeaserModal({ forcePreviewVideo: true, autoPlay: true, previewVideoUrl: blobUrl });
+      };
+    }
     wrap.querySelector("#admResetFlags").onclick = () => {
       state.utang = debtTotal;
       state.utangLunas = false;
@@ -1084,6 +1210,1175 @@
       commit("🛠️ Admin: Utang & seluruh flag milestone + status tonton direset.");
       openAdminTestModal();
     };
+  }
+
+  let activeStage2Tab = "lelang";
+  let activeAuctionSubTab = "beli";
+  let stage2SceneEl = null;
+
+  function canAccessStage2() {
+    if (isLocalAdminAllowed && isAdminSession) return true;
+    const debtPaid = Boolean(state?.utangLunas || (Number(state?.utang) || 0) <= 0);
+    return isSeason2PremiereLive() && isSeason2TeaserWatched() && debtPaid;
+  }
+
+  const ST2_STATIONS = [
+    { id: "back_market",  x: 9,  icon: "←",  label: "Pasar Sidomulyo",     act: "Kembali" },
+    { id: "kedai_kopi",   x: 24, icon: "☕", label: "Kedai Kopi Malam",    act: "Masuk" },
+    { id: "balai_lelang", x: 50, icon: "🔨", label: "Balai Lelang",        act: "Masuk" },
+    { id: "sertifikasi",  x: 76, icon: "🔍", label: "Sertifikasi & Alat",  act: "Masuk" },
+  ];
+  const ST2_LUXURY_NPCS = [
+    {
+      id: "hartati",
+      nama: "Nyonya Hartati",
+      tag: "💎 Kaya",
+      x: 18,
+      dir: 1,
+      speed: 4.8,
+      minX: 12,
+      maxX: 88,
+      dialog: "Malam ini barang di Balai Lelang bagus-bagus!",
+      svg: `<svg viewBox="0 0 46 72" class="st2-npc-svg" aria-hidden="true">
+        <ellipse cx="23" cy="65" rx="14" ry="4" fill="rgba(25,15,6,0.38)"/>
+        <rect x="16" y="47" width="6" height="17" rx="3" fill="#b47f19" stroke="#3b2c1e" stroke-width="2.6"/>
+        <rect x="24" y="47" width="6" height="17" rx="3" fill="#b47f19" stroke="#3b2c1e" stroke-width="2.6"/>
+        <rect x="13" y="27" width="20" height="22" rx="7" fill="#e5b33d" stroke="#3b2c1e" stroke-width="2.6"/>
+        <path d="M18 28 L28 28 L26 39 L20 39 Z" fill="#fef08a"/>
+        <circle cx="23" cy="31" r="2.2" fill="#38bdf8" stroke="#3b2c1e" stroke-width="1.2"/>
+        <rect x="9" y="29" width="5.5" height="14" rx="3" fill="#d4a029" stroke="#3b2c1e" stroke-width="2.3"/>
+        <rect x="31.5" y="29" width="5.5" height="14" rx="3" fill="#d4a029" stroke="#3b2c1e" stroke-width="2.3"/>
+        <circle cx="23" cy="16" r="10.2" fill="#d9a574" stroke="#3b2c1e" stroke-width="2.6"/>
+        <path d="M12.5 14 Q23 3 33.5 14 L32 9 Q23 4 14 9 Z" fill="#231914" stroke="#3b2c1e" stroke-width="1.8"/>
+        <circle cx="33" cy="9" r="3.4" fill="#231914" stroke="#facc15" stroke-width="1.3"/>
+        <rect x="20.5" y="14.5" width="2.4" height="2.4" fill="#3b2c1e"/>
+        <rect x="26.5" y="14.5" width="2.4" height="2.4" fill="#3b2c1e"/>
+        <path d="M21 20 Q24 23 27 20" fill="none" stroke="#3b2c1e" stroke-width="2.1" stroke-linecap="round"/>
+      </svg>`,
+    },
+    {
+      id: "bram",
+      nama: "Juragan Bram",
+      tag: "🎩 Kaya",
+      x: 42,
+      dir: -1,
+      speed: 4.2,
+      minX: 14,
+      maxX: 86,
+      dialog: "Siapkan modalmu kalau mau melawanku di lelang!",
+      svg: `<svg viewBox="0 0 46 72" class="st2-npc-svg" aria-hidden="true">
+        <ellipse cx="23" cy="65" rx="14" ry="4" fill="rgba(25,15,6,0.38)"/>
+        <rect x="16" y="47" width="6" height="17" rx="3" fill="#18181b" stroke="#3b2c1e" stroke-width="2.6"/>
+        <rect x="24" y="47" width="6" height="17" rx="3" fill="#18181b" stroke="#3b2c1e" stroke-width="2.6"/>
+        <rect x="13" y="27" width="20" height="22" rx="7" fill="#27272a" stroke="#3b2c1e" stroke-width="2.6"/>
+        <path d="M18.5 27.5 L27.5 27.5 L23 39 Z" fill="#fff"/>
+        <path d="M20 29 L26 32 L26 29 L20 32 Z" fill="#dc2626"/>
+        <rect x="9" y="29" width="5.5" height="14" rx="3" fill="#27272a" stroke="#3b2c1e" stroke-width="2.3"/>
+        <rect x="31.5" y="29" width="5.5" height="14" rx="3" fill="#27272a" stroke="#3b2c1e" stroke-width="2.3"/>
+        <circle cx="23" cy="16" r="10.2" fill="#d9a574" stroke="#3b2c1e" stroke-width="2.6"/>
+        <rect x="13.5" y="3" width="19" height="8" rx="2" fill="#18181b" stroke="#3b2c1e" stroke-width="2.1"/>
+        <rect x="10.5" y="9" width="25" height="3.2" rx="1.5" fill="#18181b" stroke="#facc15" stroke-width="1"/>
+        <rect x="20.5" y="14.5" width="2.4" height="2.4" fill="#3b2c1e"/>
+        <rect x="26.5" y="14.5" width="2.4" height="2.4" fill="#3b2c1e"/>
+        <path d="M21 20 Q24 23 27 20" fill="none" stroke="#3b2c1e" stroke-width="2.1" stroke-linecap="round"/>
+      </svg>`,
+    },
+    {
+      id: "wijaya",
+      nama: "Bos Wijaya",
+      tag: "💎 Kaya",
+      x: 66,
+      dir: 1,
+      speed: 3.9,
+      minX: 15,
+      maxX: 90,
+      dialog: "Jangan lupa cek keaslian barangmu di Kantor Sertifikasi!",
+      svg: `<svg viewBox="0 0 46 72" class="st2-npc-svg" aria-hidden="true">
+        <ellipse cx="23" cy="65" rx="14" ry="4" fill="rgba(25,15,6,0.38)"/>
+        <rect x="16" y="47" width="6" height="17" rx="3" fill="#1f242e" stroke="#3b2c1e" stroke-width="2.6"/>
+        <rect x="24" y="47" width="6" height="17" rx="3" fill="#1f242e" stroke="#3b2c1e" stroke-width="2.6"/>
+        <rect x="13" y="27" width="20" height="22" rx="7" fill="#7c3e16" stroke="#3b2c1e" stroke-width="2.6"/>
+        <path d="M16 32 L30 40 M16 40 L30 32 M23 28 L23 48" stroke="#facc15" stroke-width="1.8" opacity="0.9"/>
+        <rect x="9" y="29" width="5.5" height="14" rx="3" fill="#6b3410" stroke="#3b2c1e" stroke-width="2.3"/>
+        <rect x="31.5" y="29" width="5.5" height="14" rx="3" fill="#6b3410" stroke="#3b2c1e" stroke-width="2.3"/>
+        <circle cx="34.2" cy="40" r="2.1" fill="#fde047" stroke="#3b2c1e" stroke-width="1"/>
+        <circle cx="23" cy="16" r="10.2" fill="#d9a574" stroke="#3b2c1e" stroke-width="2.6"/>
+        <rect x="13.5" y="4.5" width="19" height="7" rx="2.2" fill="#18181b" stroke="#3b2c1e" stroke-width="2.2"/>
+        <rect x="20.5" y="14.5" width="2.4" height="2.4" fill="#3b2c1e"/>
+        <rect x="26.5" y="14.5" width="2.4" height="2.4" fill="#3b2c1e"/>
+        <path d="M21 20 Q24 23 27 20" fill="none" stroke="#3b2c1e" stroke-width="2.1" stroke-linecap="round"/>
+      </svg>`,
+    },
+    {
+      id: "clara",
+      nama: "Nona Clara",
+      tag: "💵 Menengah",
+      x: 82,
+      dir: -1,
+      speed: 5.1,
+      minX: 16,
+      maxX: 90,
+      dialog: "Kopi di sini lumayan untuk menambah energi.",
+      svg: `<svg viewBox="0 0 46 72" class="st2-npc-svg" aria-hidden="true">
+        <ellipse cx="23" cy="65" rx="14" ry="4" fill="rgba(25,15,6,0.38)"/>
+        <rect x="16" y="47" width="6" height="17" rx="3" fill="#2c2520" stroke="#3b2c1e" stroke-width="2.6"/>
+        <rect x="24" y="47" width="6" height="17" rx="3" fill="#2c2520" stroke="#3b2c1e" stroke-width="2.6"/>
+        <rect x="13" y="27" width="20" height="22" rx="7" fill="#9f1239" stroke="#3b2c1e" stroke-width="2.6"/>
+        <path d="M19 27.5 L27 27.5 L23 36 Z" fill="#fff1f2"/>
+        <rect x="9" y="29" width="5.5" height="14" rx="3" fill="#881337" stroke="#3b2c1e" stroke-width="2.3"/>
+        <rect x="31.5" y="29" width="5.5" height="14" rx="3" fill="#881337" stroke="#3b2c1e" stroke-width="2.3"/>
+        <rect x="33" y="38" width="8" height="8" rx="2" fill="#451a03" stroke="#facc15" stroke-width="1.4"/>
+        <circle cx="23" cy="16" r="10.2" fill="#e2b487" stroke="#3b2c1e" stroke-width="2.6"/>
+        <path d="M12.5 15 Q23 2.5 33.5 15 Q30 9 23 9 Q16 9 12.5 15 Z" fill="#3f2718" stroke="#3b2c1e" stroke-width="1.8"/>
+        <rect x="20.5" y="14.5" width="2.4" height="2.4" fill="#3b2c1e"/>
+        <rect x="26.5" y="14.5" width="2.4" height="2.4" fill="#3b2c1e"/>
+        <path d="M21 20 Q24 23 27 20" fill="none" stroke="#3b2c1e" stroke-width="2.1" stroke-linecap="round"/>
+      </svg>`,
+    },
+  ];
+  let st2ActiveNpcChatId = null;
+  let st2NpcChatTimer = null;
+  let st2PlayerX = 50; // persen (6..94)
+  let st2PlayerFacing = 1;
+  let st2MoveDir = 0; // -1 | 0 | 1
+  let st2LoopId = null;
+  let st2KeysBound = false;
+  let st2KeyState = { left: false, right: false };
+  let st2CertTab = "cek";
+
+  function getNearestSt2Station() {
+    let best = ST2_STATIONS[0];
+    let bestDist = Infinity;
+    for (const st of ST2_STATIONS) {
+      const d = Math.abs(st2PlayerX - st.x);
+      if (d < bestDist) {
+        bestDist = d;
+        best = st;
+      }
+    }
+    return bestDist <= 13 ? best : null;
+  }
+
+  function updateSt2PlayerDOM() {
+    if (!stage2SceneEl) return;
+    const pl = stage2SceneEl.querySelector("#st2PlayerChar");
+    if (pl) {
+      pl.style.left = `${st2PlayerX}%`;
+      pl.classList.toggle("is-flip", st2PlayerFacing < 0);
+      pl.classList.toggle("is-walk", st2MoveDir !== 0);
+    }
+    const near = getNearestSt2Station();
+    stage2SceneEl.querySelectorAll(".st2-stop").forEach((el) => {
+      const isNear = near && near.id === el.dataset.st2Stop;
+      el.classList.toggle("is-near", Boolean(isNear));
+    });
+    const actBtn = stage2SceneEl.querySelector("#btnSt2PadAct");
+    if (actBtn) {
+      actBtn.disabled = !near;
+      actBtn.title = near ? `[E] ${near.act} ${near.label}` : "Dekati lokasi";
+    }
+  }
+
+  function interactSt2Station(st) {
+    if (!st) return;
+    if (st.id === "back_market") exitStage2Scene();
+    else if (st.id === "kedai_kopi") openKedaiKopiModal();
+    else if (st.id === "balai_lelang") openDuelLelangModal();
+    else if (st.id === "sertifikasi") openKantorSertifikasiModal(st2CertTab);
+    else if (st.id === "rumah_impian") openRumahImpianModal();
+  }
+
+  function handleSt2KeyDown(e) {
+    if (!stage2SceneEl || storyModalOpen) return;
+    const k = e.key.toLowerCase();
+    if (k === "a" || k === "arrowleft") { st2KeyState.left = true; e.preventDefault(); }
+    else if (k === "d" || k === "arrowright") { st2KeyState.right = true; e.preventDefault(); }
+    else if (k === "e") {
+      const near = getNearestSt2Station();
+      if (near) {
+        e.preventDefault();
+        interactSt2Station(near);
+      }
+    }
+  }
+
+  function handleSt2KeyUp(e) {
+    const k = e.key.toLowerCase();
+    if (k === "a" || k === "arrowleft") st2KeyState.left = false;
+    else if (k === "d" || k === "arrowright") st2KeyState.right = false;
+  }
+
+  function startSt2Loop() {
+    if (!st2KeysBound) {
+      window.addEventListener("keydown", handleSt2KeyDown);
+      window.addEventListener("keyup", handleSt2KeyUp);
+      st2KeysBound = true;
+    }
+    if (st2LoopId) return;
+    let last = performance.now();
+    const tick = (now) => {
+      if (!stage2SceneEl) { st2LoopId = null; return; }
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      if (!storyModalOpen) {
+        let dir = 0;
+        if (st2KeyState.left) dir -= 1;
+        if (st2KeyState.right) dir += 1;
+        st2MoveDir = dir;
+        if (dir !== 0) {
+          st2PlayerFacing = dir;
+          st2PlayerX = Math.max(5, Math.min(95, st2PlayerX + dir * 26 * dt));
+        }
+        // Gerak otomatis 4 NPC mewah bolak-balik di jalan batu
+        for (const n of ST2_LUXURY_NPCS) {
+          n.x += n.dir * n.speed * dt;
+          if (n.x >= n.maxX) { n.x = n.maxX; n.dir = -1; }
+          else if (n.x <= n.minX) { n.x = n.minX; n.dir = 1; }
+          const nEl = stage2SceneEl.querySelector(`[data-st2-npc="${n.id}"]`);
+          if (nEl) {
+            nEl.style.left = `${n.x}%`;
+            nEl.classList.toggle("is-flip", n.dir < 0);
+            const showBubble = st2ActiveNpcChatId === n.id || Math.abs(st2PlayerX - n.x) < 7.5;
+            nEl.classList.toggle("show-bubble", showBubble);
+          }
+        }
+        updateSt2PlayerDOM();
+      }
+      st2LoopId = requestAnimationFrame(tick);
+    };
+    st2LoopId = requestAnimationFrame(tick);
+  }
+
+  function stopSt2Loop() {
+    if (st2LoopId) {
+      cancelAnimationFrame(st2LoopId);
+      st2LoopId = null;
+    }
+    st2KeyState.left = false;
+    st2KeyState.right = false;
+    st2MoveDir = 0;
+    if (st2KeysBound) {
+      window.removeEventListener("keydown", handleSt2KeyDown);
+      window.removeEventListener("keyup", handleSt2KeyUp);
+      st2KeysBound = false;
+    }
+  }
+
+  function renderStage2Scene() {
+    if (!stage2SceneEl) return;
+    const S2 = window.Loak.Stage2;
+    if (!S2) return;
+    S2.ensureState(state);
+
+    stage2SceneEl.innerHTML = `
+      <img src="assets/stage2_street_bg.jpg" alt="Balai Lelang Pusat Kota" class="st2-scene-bg st2-street-bg" />
+
+      <div class="st2-scene-topbar">
+        <button type="button" class="st2-back-btn" id="btnSt2BackMarket">← Pasar Sidomulyo</button>
+        <div class="st2-scene-title">
+          <b>BALAI LELANG PUSAT KOTA</b>
+        </div>
+        <button type="button" class="st2-back-btn" id="btnSt2RulesTop" title="Aturan Duel Lelang">? Aturan</button>
+      </div>
+
+      <div class="st2-street-area" id="st2StreetArea">
+        <div class="st2-stops-row">
+          ${ST2_STATIONS.map((s) => `
+            <button type="button" class="st2-stop st2-stop-clean" data-st2-stop="${s.id}" style="left:${s.x}%" aria-label="${esc(s.label)}">
+              <span class="st2-stop-prompt">[E] ${s.act} ${esc(s.label)}</span>
+              <span class="st2-stop-hitbox"></span>
+            </button>
+          `).join("")}
+        </div>
+
+        <div class="st2-sidewalk st2-cobble-lane">
+          ${ST2_LUXURY_NPCS.map((n) => `
+            <button type="button" class="st2-luxury-npc" data-st2-npc="${n.id}" style="left:${n.x}%" aria-label="${esc(n.nama)}">
+              <span class="st2-npc-bubble"><b>${esc(n.nama)}:</b> ${esc(n.dialog)}</span>
+              ${n.svg}
+              <span class="st2-char-pill ${n.tag.includes("Kaya") ? "is-rich" : "is-mid"}">${n.tag}</span>
+            </button>
+          `).join("")}
+
+          <div class="st2-player" id="st2PlayerChar" style="left:${st2PlayerX}%">
+            <svg viewBox="0 0 46 72" class="st2-npc-svg" aria-hidden="true">
+              <ellipse cx="23" cy="65" rx="14" ry="4" fill="rgba(25,15,6,0.4)"/>
+              <rect x="16" y="47" width="6" height="17" rx="3" fill="#1e293b" stroke="#3b2c1e" stroke-width="2.6"/>
+              <rect x="24" y="47" width="6" height="17" rx="3" fill="#1e293b" stroke="#3b2c1e" stroke-width="2.6"/>
+              <rect x="13" y="27" width="20" height="22" rx="7" fill="#1e4b3a" stroke="#3b2c1e" stroke-width="2.6"/>
+              <path d="M19 27.5 L27 27.5 L23 36 Z" fill="#fef3c7"/>
+              <path d="M21 28 L25 32 L23 41 L21 32 Z" fill="#d99326"/>
+              <rect x="9" y="29" width="5.5" height="14" rx="3" fill="#183d30" stroke="#3b2c1e" stroke-width="2.3"/>
+              <rect x="31.5" y="29" width="5.5" height="14" rx="3" fill="#183d30" stroke="#3b2c1e" stroke-width="2.3"/>
+              <circle cx="23" cy="16" r="10.2" fill="#d9a574" stroke="#3b2c1e" stroke-width="2.6"/>
+              <path d="M12.5 13 Q23 2 33.5 13 Z" fill="#8b5a2b" stroke="#3b2c1e" stroke-width="2.2"/>
+              <rect x="11" y="11" width="26" height="4" rx="2" fill="#6d431d" stroke="#3b2c1e" stroke-width="2"/>
+              <rect x="20.5" y="14.5" width="2.4" height="2.4" fill="#3b2c1e"/>
+              <rect x="26.5" y="14.5" width="2.4" height="2.4" fill="#3b2c1e"/>
+              <path d="M21 20 Q24 23 27 20" fill="none" stroke="#3b2c1e" stroke-width="2.1" stroke-linecap="round"/>
+            </svg>
+            <span class="st2-char-pill is-me">KAMU</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="st2-mobile-pad" id="st2MobilePad">
+        <button type="button" class="st2-pad-btn" id="btnSt2PadLeft" aria-label="Jalan Kiri">◄</button>
+        <button type="button" class="st2-pad-btn is-act" id="btnSt2PadAct" aria-label="Interaksi">E</button>
+        <button type="button" class="st2-pad-btn" id="btnSt2PadRight" aria-label="Jalan Kanan">►</button>
+      </div>
+      <div class="st2-key-hint">A / D / Panah untuk jalan • E atau Klik pintu / NPC</div>
+    `;
+
+    stage2SceneEl.querySelectorAll(".st2-luxury-npc").forEach((el) => {
+      el.onclick = (e) => {
+        e.stopPropagation();
+        st2ActiveNpcChatId = el.dataset.st2Npc;
+        clearTimeout(st2NpcChatTimer);
+        st2NpcChatTimer = setTimeout(() => { st2ActiveNpcChatId = null; }, 3800);
+      };
+    });
+
+    stage2SceneEl.querySelector("#btnSt2BackMarket").onclick = exitStage2Scene;
+    stage2SceneEl.querySelector("#btnSt2RulesTop").onclick = openStage2RulesModal;
+
+    stage2SceneEl.querySelectorAll(".st2-stop").forEach((el) => {
+      el.onclick = (e) => {
+        e.stopPropagation();
+        const st = ST2_STATIONS.find((x) => x.id === el.dataset.st2Stop);
+        if (!st) return;
+        st2PlayerFacing = st.x >= st2PlayerX ? 1 : -1;
+        st2PlayerX = st.x;
+        updateSt2PlayerDOM();
+        interactSt2Station(st);
+      };
+    });
+
+    const street = stage2SceneEl.querySelector("#st2StreetArea");
+    if (street) {
+      street.onclick = (e) => {
+        const rect = street.getBoundingClientRect();
+        const pct = Math.max(6, Math.min(94, ((e.clientX - rect.left) / Math.max(1, rect.width)) * 100));
+        st2PlayerFacing = pct >= st2PlayerX ? 1 : -1;
+        st2PlayerX = pct;
+        updateSt2PlayerDOM();
+      };
+    }
+
+    const bindHold = (btn, side) => {
+      if (!btn) return;
+      const down = (e) => { e.preventDefault(); st2KeyState[side] = true; };
+      const up = () => { st2KeyState[side] = false; };
+      btn.addEventListener("pointerdown", down);
+      btn.addEventListener("pointerup", up);
+      btn.addEventListener("pointerleave", up);
+      btn.addEventListener("pointercancel", up);
+    };
+    bindHold(stage2SceneEl.querySelector("#btnSt2PadLeft"), "left");
+    bindHold(stage2SceneEl.querySelector("#btnSt2PadRight"), "right");
+    const actBtn = stage2SceneEl.querySelector("#btnSt2PadAct");
+    if (actBtn) {
+      actBtn.onclick = () => {
+        const near = getNearestSt2Station();
+        if (near) interactSt2Station(near);
+      };
+    }
+
+    updateSt2PlayerDOM();
+    startSt2Loop();
+  }
+
+  function openDuelLelangModal() {
+    const S2 = window.Loak.Stage2;
+    if (!S2) return;
+    S2.ensureState(state);
+    if (!state.lelangAktif || !state.lelangAktif.npc) {
+      S2.generateLelangHarian(state, "menengah");
+    }
+    const auc = state.lelangAktif;
+    const tpl = D.TEMPLATE_MAP[auc.item.templateId] || { nama: "Barang Antik", ikon: "🏺", rarity: "langka", kategori: "seni" };
+    const katDef = D.KATEGORI && D.KATEGORI[tpl.kategori] ? D.KATEGORI[tpl.kategori] : { nama: tpl.kategori || "Antik", ikon: "🏺" };
+    const npc = auc.npc || { nama: auc.pemimpin || "Mas Reyhan", sifat: "Penantang Imbang", avatar: "assets/npc_collector.jpg" };
+    const step = Number(auc.step) || 25000;
+    const nextBidCost = auc.bidTertinggi + step;
+    const uangKurang = (Number(state.uang) || 0) < nextBidCost;
+    const playerLeading = auc.pemimpin === "Kamu";
+    const ribbonTxt = auc.selesai
+      ? auc.hasil === "menang"
+        ? "🎉 MENANG LELANG!"
+        : auc.hasil === "stok_penuh"
+        ? "📦 STOK PENUH"
+        : "😢 KALAH LELANG"
+      : `🔨 DUEL LELANG • RONDE ${auc.ronde}/${auc.maksRonde || 3}`;
+    const ribbonCls = auc.selesai ? (auc.hasil === "menang" ? "is-win" : "is-lose") : "";
+    const tierChoice = auc.tierChoice || auc.tierId || "menengah";
+    const estText = state.punyaKacaPembesar
+      ? `Estimasi Akurat: ~${E.formatRp(auc.estimasiJual || 0)} (Kondisi ${Math.round(auc.item.kondisi || 75)}%)`
+      : `Estimasi Jual: ~${E.formatRp(auc.estimasiJual || 0)}`;
+
+    closeStoryModal();
+    const wrap = document.createElement("div");
+    wrap.className = "story-modal-backdrop";
+    wrap.setAttribute("role", "dialog");
+    wrap.setAttribute("aria-modal", "true");
+    wrap.innerHTML = `
+      <div class="duel-wood-panel" style="max-height:calc(100dvh - 82px);overflow-y:auto">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+          <b style="font-size:0.95rem;color:#361c07">🔨 BALAI LELANG PUSAT KOTA — DUEL 1v1</b>
+          <button type="button" class="s2-close-x" id="btnCloseDuelModal">✕ Tutup</button>
+        </div>
+
+        <div class="duel-tier-grid" role="group" aria-label="Pilih Kelas Lawan NPC">
+          <button type="button" class="duel-tier-btn ${tierChoice === "miskin" ? "active" : ""}" data-duel-tier="miskin">🟢 Miskin (Murah)</button>
+          <button type="button" class="duel-tier-btn ${tierChoice === "menengah" ? "active" : ""}" data-duel-tier="menengah">🟡 Menengah (Sedang)</button>
+          <button type="button" class="duel-tier-btn ${tierChoice === "kaya" ? "active" : ""}" data-duel-tier="kaya">🔴 Kaya (Agresif)</button>
+          <button type="button" class="duel-tier-btn ${tierChoice === "acak" ? "active" : ""}" data-duel-tier="acak">🎲 Acak (Random)</button>
+        </div>
+
+        <div class="duel-ribbon-wrap">
+          <div class="duel-ribbon ${ribbonCls}">${ribbonTxt}</div>
+        </div>
+
+        <div class="duel-arena">
+          <div class="duel-side duel-npc">
+            <div class="duel-npc-bubble">${esc(auc.npcDialog || "Berani adu tawar?")}</div>
+            <div class="duel-avatar-frame">
+              <img src="${esc(npc.avatar || "assets/npc_collector.jpg")}" alt="${esc(npc.nama)}" class="duel-avatar-img" />
+            </div>
+            <b class="duel-name">${esc(npc.nama)}</b>
+            <span class="duel-role-pill">${esc(auc.tierLabel || "Menengah")}</span>
+            <small class="duel-trait">${esc(npc.sifat || "")}</small>
+          </div>
+
+          <div class="duel-center">
+            <div class="duel-item-icon">${tpl.ikon || "🏺"}</div>
+            <b class="duel-item-title">${esc(tpl.nama)}</b>
+            <div class="duel-item-meta">${katDef.ikon} ${esc(katDef.nama)} • Kondisi ${Math.round(auc.item.kondisi || 75)}%</div>
+            <div class="duel-item-est">${estText}${state.bonusLelangAktif ? " • ☕ Lucky" : ""}</div>
+            <div class="duel-bid-box">
+              <div class="duel-bid-val">Tawaran Saat Ini: <b>${E.formatRp(auc.bidTertinggi)}</b></div>
+              <div class="duel-bid-lead">Penawar Tertinggi: <b>${playerLeading ? "⭐ Kamu" : esc(auc.pemimpin)}</b></div>
+            </div>
+          </div>
+
+          <div class="duel-side duel-player">
+            <div class="duel-avatar-frame is-player"><span class="duel-player-sil">👤</span></div>
+            <b class="duel-name">KAMU</b>
+            <small class="duel-trait">${E.formatRp(state.uang || 0)}</small>
+            <span class="duel-status-pill ${playerLeading ? "is-lead" : "is-behind"}">${playerLeading ? "Memimpin ✨" : "Tertinggal ⚠️"}</span>
+          </div>
+        </div>
+
+        <div class="duel-actions">
+          ${
+            !auc.selesai
+              ? `<button type="button" class="duel-btn-raise" id="st2DuelRaise" ${uangKurang ? "disabled" : ""}>${uangKurang ? "Uang Kurang" : `Naikkan +${E.formatRp(step)}`}</button>
+                 <button type="button" class="duel-btn-fold" id="st2DuelFold">Mundur (Lepas)</button>`
+              : auc.hasil === "menang"
+              ? `<button type="button" class="duel-btn-raise" id="st2DuelAgain">Duel Lagi</button>
+                 <button type="button" class="duel-btn-fold" id="st2WinBackMarket">← Bawa ke Pasar Sidomulyo (Poles &amp; Jual)</button>`
+              : `<button type="button" class="duel-btn-raise" id="st2DuelAgain">Duel Lagi</button>`
+          }
+        </div>
+      </div>`;
+
+    document.body.appendChild(wrap);
+    storyModalEl = wrap;
+    storyModalOpen = true;
+
+    const refreshDuel = (msg, ok = true) => {
+      E.saveGame(state, E.getActiveSlot(), { immediate: Boolean(ok) });
+      render();
+      if (msg) showToast(msg);
+      openDuelLelangModal();
+    };
+    wrap.querySelector("#btnCloseDuelModal").onclick = closeStoryModal;
+    wrap.addEventListener("click", (e) => { if (e.target === wrap) closeStoryModal(); });
+    wrap.querySelectorAll("[data-duel-tier]").forEach((b) => {
+      b.onclick = () => {
+        S2.generateLelangHarian(state, b.dataset.duelTier);
+        refreshDuel(`🎯 Lawan baru disiapkan (${b.textContent.trim()})!`);
+      };
+    });
+    if (wrap.querySelector("#st2DuelRaise")) {
+      wrap.querySelector("#st2DuelRaise").onclick = () => {
+        const r = S2.bidLelang(state, step);
+        refreshDuel(r.pesan, r.ok);
+      };
+    }
+    if (wrap.querySelector("#st2DuelFold")) {
+      wrap.querySelector("#st2DuelFold").onclick = () => {
+        const r = S2.bidLelang(state, "mundur");
+        refreshDuel(r.pesan, r.ok);
+      };
+    }
+    if (wrap.querySelector("#st2DuelAgain")) {
+      wrap.querySelector("#st2DuelAgain").onclick = () => {
+        S2.generateLelangHarian(state, tierChoice);
+        refreshDuel("🔨 Lawan baru siap di arena Duel Lelang!");
+      };
+    }
+    if (wrap.querySelector("#st2WinBackMarket")) {
+      wrap.querySelector("#st2WinBackMarket").onclick = exitStage2Scene;
+    }
+  }
+
+  function openKedaiKopiModal() {
+    const S2 = window.Loak.Stage2;
+    if (!S2) return;
+    S2.ensureState(state);
+    const maksE = E.energiMaks(state);
+    const curE = Number(state.energi) || 0;
+    const penuh = curE >= maksE;
+    const uang = Number(state.uang) || 0;
+
+    closeStoryModal();
+    const wrap = document.createElement("div");
+    wrap.className = "story-modal-backdrop";
+    wrap.setAttribute("role", "dialog");
+    wrap.setAttribute("aria-modal", "true");
+    wrap.innerHTML = `
+      <div class="darto-dialog-card">
+        <div class="darto-dialog-head">
+          <div class="darto-head-title">☕ KEDAI KOPI MALAM</div>
+          <button type="button" class="s2-close-x" id="btnCloseKopi">✕ Tutup</button>
+        </div>
+        <div class="s2-parchment-body" style="gap:10px">
+          <div class="st2-banner">⚡ Energi Saat Ini: <b>${curE}/${maksE}</b> ${state.bonusLelangAktif ? "• ☕ Bonus Lelang Aktif!" : ""}</div>
+          <div class="st2-card">
+            <div class="st2-list-row">
+              <div><b>☕ Kopi Hitam</b><div class="st2-sub">Pulihkan +3 Energi</div></div>
+              <button type="button" class="adm-btn is-gold" id="btnBuyKopiHitam" ${penuh || uang < S2.HARGA_KOPI_HITAM ? "disabled" : ""}>Rp5.000</button>
+            </div>
+          </div>
+          <div class="st2-card">
+            <div class="st2-list-row">
+              <div><b>🥛 Kopi Susu Spesial</b><div class="st2-sub">Pulihkan +6 Energi + bonus keberuntungan lelang hari ini</div></div>
+              <button type="button" class="adm-btn is-green" id="btnBuyKopiSusu" ${penuh || uang < S2.HARGA_KOPI_SUSU ? "disabled" : ""}>Rp10.000</button>
+            </div>
+          </div>
+        </div>
+      </div>`;
+    document.body.appendChild(wrap);
+    storyModalEl = wrap;
+    storyModalOpen = true;
+    wrap.querySelector("#btnCloseKopi").onclick = closeStoryModal;
+    wrap.addEventListener("click", (e) => { if (e.target === wrap) closeStoryModal(); });
+    wrap.querySelector("#btnBuyKopiHitam").onclick = () => {
+      const r = S2.minumKopi(state, "hitam");
+      E.saveGame(state, E.getActiveSlot(), { immediate: r.ok });
+      render();
+      showToast(r.pesan);
+      openKedaiKopiModal();
+    };
+    wrap.querySelector("#btnBuyKopiSusu").onclick = () => {
+      const r = S2.minumKopi(state, "susu");
+      E.saveGame(state, E.getActiveSlot(), { immediate: r.ok });
+      render();
+      showToast(r.pesan);
+      openKedaiKopiModal();
+    };
+  }
+
+  function openKantorSertifikasiModal(tab = st2CertTab) {
+    const S2 = window.Loak.Stage2;
+    if (!S2) return;
+    S2.ensureState(state);
+    st2CertTab = tab === "alat" ? "alat" : "cek";
+    const uang = Number(state.uang) || 0;
+
+    const cekHtml = state.stok.length
+      ? state.stok.map((it) => {
+          const t = D.TEMPLATE_MAP[it.templateId] || { nama: "Barang", ikon: "📦" };
+          const sudah = Boolean(it.tersertifikasi || it.sertifikatAsli);
+          return `<div class="st2-list-row">
+            <div><b>${t.ikon || "📦"} ${esc(t.nama)}</b><div class="st2-sub">Kondisi ${Math.round(it.kondisi || 50)}% ${sudah ? "• <b>ASLI ✓ (+25%)</b>" : ""}</div></div>
+            <button type="button" class="adm-btn ${sudah ? "" : "is-green"}" data-st2-cek="${esc(it.uid)}" ${sudah || uang < S2.BIAYA_SERTIFIKASI_CEPAT ? "disabled" : ""}>${sudah ? "ASLI ✓" : "Cek (Rp15.000)"}</button>
+          </div>`;
+        }).join("")
+      : `<div class="st2-empty">Stok kosong — menangkan barang di Balai Lelang atau berburu di Pasar Sidomulyo!</div>`;
+
+    const alatHtml = `
+      <div class="st2-card">
+        <div class="st2-list-row">
+          <div><b>🔍 Kaca Pembesar Emas</b><div class="st2-sub">Estimasi kondisi barang lebih akurat saat Duel Lelang (1× beli).</div></div>
+          <button type="button" class="adm-btn is-gold" id="btnBuyKaca" ${state.punyaKacaPembesar || uang < S2.HARGA_KACA_PEMBESAR ? "disabled" : ""}>${state.punyaKacaPembesar ? "Dimiliki ✓" : E.formatRp(S2.HARGA_KACA_PEMBESAR)}</button>
+        </div>
+      </div>
+      <div class="st2-card">
+        <div class="st2-list-row">
+          <div><b>🎒 Tas Kulit Besar</b><div class="st2-sub">Menambah kapasitas slot stok barang +2 permanen (1× beli).</div></div>
+          <button type="button" class="adm-btn is-gold" id="btnBuyTas" ${state.punyaTasBesar || uang < S2.HARGA_TAS_BESAR ? "disabled" : ""}>${state.punyaTasBesar ? "Dimiliki ✓" : E.formatRp(S2.HARGA_TAS_BESAR)}</button>
+        </div>
+      </div>`;
+
+    closeStoryModal();
+    const wrap = document.createElement("div");
+    wrap.className = "story-modal-backdrop";
+    wrap.setAttribute("role", "dialog");
+    wrap.setAttribute("aria-modal", "true");
+    wrap.innerHTML = `
+      <div class="s2-wood-modal" style="width:min(620px,96vw)">
+        <div class="s2-wood-head">
+          <div class="s2-head-left">
+            <span class="s2-head-kicker">PUSAT KOTA • RESMI</span>
+            <h2 class="s2-head-title">🔍 KANTOR SERTIFIKASI &amp; ALAT</h2>
+          </div>
+          <button type="button" class="s2-close-x" id="btnCloseCert">✕ Tutup</button>
+        </div>
+        <div class="st2-tabs">
+          <button type="button" class="st2-tab ${st2CertTab === "cek" ? "active" : ""}" id="tabCertCek">📜 Cek Keaslian</button>
+          <button type="button" class="st2-tab ${st2CertTab === "alat" ? "active" : ""}" id="tabCertAlat">🧰 Upgrade Alat</button>
+        </div>
+        <div class="s2-parchment-body"><div class="st2-list">${st2CertTab === "cek" ? cekHtml : alatHtml}</div></div>
+      </div>`;
+    document.body.appendChild(wrap);
+    storyModalEl = wrap;
+    storyModalOpen = true;
+    wrap.querySelector("#btnCloseCert").onclick = closeStoryModal;
+    wrap.addEventListener("click", (e) => { if (e.target === wrap) closeStoryModal(); });
+    wrap.querySelector("#tabCertCek").onclick = () => openKantorSertifikasiModal("cek");
+    wrap.querySelector("#tabCertAlat").onclick = () => openKantorSertifikasiModal("alat");
+    wrap.querySelectorAll("[data-st2-cek]").forEach((b) => {
+      b.onclick = () => {
+        const r = S2.cekKeaslianCepat(state, b.dataset.st2Cek);
+        E.saveGame(state, E.getActiveSlot(), { immediate: r.ok });
+        render();
+        showToast(r.pesan);
+        openKantorSertifikasiModal("cek");
+      };
+    });
+    if (wrap.querySelector("#btnBuyKaca")) {
+      wrap.querySelector("#btnBuyKaca").onclick = () => {
+        const r = S2.beliKacaPembesar(state);
+        E.saveGame(state, E.getActiveSlot(), { immediate: r.ok });
+        render();
+        showToast(r.pesan);
+        openKantorSertifikasiModal("alat");
+      };
+    }
+    if (wrap.querySelector("#btnBuyTas")) {
+      wrap.querySelector("#btnBuyTas").onclick = () => {
+        const r = S2.beliTasBesar(state);
+        E.saveGame(state, E.getActiveSlot(), { immediate: r.ok });
+        render();
+        showToast(r.pesan);
+        openKantorSertifikasiModal("alat");
+      };
+    }
+  }
+
+  function openRumahImpianModal() {
+    const S2 = window.Loak.Stage2;
+    if (!S2) return;
+    S2.ensureState(state);
+    const uang = Number(state.uang) || 0;
+    const cards = S2.RENOVASI_AREAS.map((a) => {
+      const lv = state.renovasiRumah[a.id] || 0;
+      const harga = S2.hargaRenovasi(state, a.id);
+      const isMax = lv >= 3;
+      return `
+        <div class="st2-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+            <b>${a.ikon} ${esc(a.nama)}</b>
+            <span class="adm-flag-pill ${lv > 0 ? "is-on" : ""}">Lv.${lv}/3</span>
+          </div>
+          <div class="st2-sub">${esc(a.ket)}</div>
+          <div class="st2-prog"><div class="st2-prog-fill" style="width:${Math.round((lv / 3) * 100)}%"></div></div>
+          <button type="button" class="adm-btn ${isMax ? "" : "is-gold"}" data-st3-upg="${a.id}" ${isMax || uang < harga ? "disabled" : ""}>
+            ${isMax ? "✅ Selesai (Lv.3/3)" : `Renovasi ${E.formatRp(harga)}`}
+          </button>
+        </div>`;
+    }).join("");
+
+    closeStoryModal();
+    const wrap = document.createElement("div");
+    wrap.className = "story-modal-backdrop";
+    wrap.setAttribute("role", "dialog");
+    wrap.setAttribute("aria-modal", "true");
+    wrap.innerHTML = `
+      <div class="s2-wood-modal" style="width:min(680px,96vw)">
+        <div class="s2-wood-head">
+          <div class="s2-head-left">
+            <span class="s2-head-kicker">STAGE 3 • PINGGIRAN KOTA</span>
+            <h2 class="s2-head-title">🏠 RENOVASI RUMAH IMPIAN</h2>
+          </div>
+          <button type="button" class="s2-close-x" id="btnCloseRumah">✕ Tutup</button>
+        </div>
+        <div class="s2-parchment-body"><div class="st2-vip-grid">${cards}</div></div>
+      </div>`;
+    document.body.appendChild(wrap);
+    storyModalEl = wrap;
+    storyModalOpen = true;
+    wrap.querySelector("#btnCloseRumah").onclick = closeStoryModal;
+    wrap.addEventListener("click", (e) => { if (e.target === wrap) closeStoryModal(); });
+    wrap.querySelectorAll("[data-st3-upg]").forEach((b) => {
+      b.onclick = () => {
+        const r = S2.upgradeRumah(state, b.dataset.st3Upg);
+        E.saveGame(state, E.getActiveSlot(), { immediate: r.ok });
+        render();
+        showToast(r.pesan);
+        openRumahImpianModal();
+      };
+    });
+  }
+
+  function openStage2RulesModal() {
+    closeStoryModal();
+    const wrap = document.createElement("div");
+    wrap.className = "story-modal-backdrop darto-backdrop";
+    wrap.setAttribute("role", "dialog");
+    wrap.setAttribute("aria-modal", "true");
+    wrap.innerHTML = `
+      <div class="darto-dialog-card">
+        <div class="darto-dialog-head">
+          <div class="darto-head-title">? ATURAN DUEL LELANG</div>
+          <button type="button" class="s2-close-x" id="btnCloseS2Rules">✕</button>
+        </div>
+        <div class="s2-parchment-body" style="gap:8px;padding:14px 16px;font-size:0.88rem;line-height:1.5;color:#2f1b0a">
+          <div>1. Pilih kelas lawan (<b>Miskin</b>, <b>Menengah</b>, <b>Kaya</b>, atau <b>Acak</b>) lalu adu tawar maksimal <b>3 ronde</b>.</div>
+          <div>2. Tekan <b>Naikkan</b> untuk melawan bid NPC, atau <b>Mundur (Lepas)</b> jika harga terlalu tinggi (tanpa potong uang).</div>
+          <div>3. Jika menang, uang dipotong sesuai bid terakhir dan barang langsung masuk ke <b>Stok Pasar Sidomulyo</b> untuk dipoles &amp; dijual.</div>
+        </div>
+        <div class="s2-wood-foot">
+          <button type="button" class="s2-cta-btn" id="btnOkS2Rules">Mengerti</button>
+        </div>
+      </div>`;
+    document.body.appendChild(wrap);
+    storyModalEl = wrap;
+    storyModalOpen = true;
+    wrap.querySelector("#btnCloseS2Rules").onclick = closeStoryModal;
+    wrap.querySelector("#btnOkS2Rules").onclick = closeStoryModal;
+    wrap.addEventListener("click", (e) => { if (e.target === wrap) closeStoryModal(); });
+  }
+
+  function enterStage2Scene(openTab = null) {
+    if (!canAccessStage2()) {
+      showToast(getStage2LockReason() || "🔒 Stage 2 belum terbuka.");
+      return;
+    }
+    const S2 = window.Loak.Stage2;
+    if (!S2) {
+      showToast("Modul Stage 2 belum dimuat.");
+      return;
+    }
+    S2.ensureState(state);
+    S2.ensurePesananKolektor(state);
+    if (!state.lelangAktif || !state.lelangAktif.npc) S2.generateLelangHarian(state, "menengah");
+
+    state.stage2Unlocked = true;
+    state.stageAktif = "pusat_kota";
+    closeStoryModal();
+    if (overlayOpen) closeOverlay();
+
+    const host = document.querySelector(".stage-wrap") || document.body;
+    if (!stage2SceneEl) {
+      stage2SceneEl = document.createElement("div");
+      stage2SceneEl.className = "st2-scene";
+      stage2SceneEl.id = "stage2Scene";
+      host.appendChild(stage2SceneEl);
+    }
+    stage2SceneEl.classList.remove("hidden");
+    const dock = $("phaseDock");
+    if (dock) dock.style.display = "none";
+    const pad = $("touchPad");
+    if (pad) pad.style.display = "none";
+    const reopen = $("btnShowPad");
+    if (reopen) reopen.classList.add("hidden");
+    const qb = $("questBanner");
+    if (qb) qb.classList.add("hidden");
+
+    renderStage2Scene();
+    E.saveGame(state, E.getActiveSlot(), { immediate: true });
+    render();
+  }
+
+  function exitStage2Scene() {
+    stopSt2Loop();
+    closeStoryModal();
+    if (stage2SceneEl && stage2SceneEl.parentNode) {
+      stage2SceneEl.parentNode.removeChild(stage2SceneEl);
+    }
+    stage2SceneEl = null;
+    state.stageAktif = "sidomulyo";
+    const dock = $("phaseDock");
+    if (dock) dock.style.display = "";
+    syncTouchPadVisibility();
+    renderQuestBanner();
+    E.saveGame(state, E.getActiveSlot(), { immediate: true });
+    render();
+    showToast("↩️ Kembali ke Pasar Loak Sidomulyo.");
+  }
+
+  function getStage2LockReason() {
+    if (!isSeason2PremiereLive()) {
+      return "⏳ Stage 2 baru dapat diakses setelah penayangan perdana (22 Desember 17.00 WIB).";
+    }
+    if (!isSeason2TeaserWatched()) {
+      return "🎬 Tonton video tayang perdana Season 2 dulu sebelum masuk ke Stage 2!";
+    }
+    if (!state?.utangLunas && (Number(state?.utang) || 0) > 0) {
+      return "💰 Lunasi utang Rp10.000.000 di Stage 1 terlebih dahulu untuk masuk ke Stage 2!";
+    }
+    return "";
+  }
+
+  function openStage2Modal(tab = activeStage2Tab) {
+    if (!canAccessStage2()) {
+      showToast(getStage2LockReason() || "🔒 Stage 2 belum terbuka.");
+      return;
+    }
+    const S2 = window.Loak.Stage2;
+    if (!S2) {
+      showToast("Modul Stage 2 belum dimuat.");
+      return;
+    }
+    S2.ensureState(state);
+    S2.ensurePesananKolektor(state);
+    if (!state.lelangAktif || !state.lelangAktif.npc) S2.generateLelangHarian(state, "menengah");
+
+    activeStage2Tab = tab;
+    state.stageAktif = "pusat_kota";
+    closeStoryModal();
+
+    const repInfo = S2.hitungLevelReputasi(state.reputasiKota);
+    const sorotan = S2.getKategoriSorotanHariIni(state);
+    const repPct = repInfo.isMax
+      ? 100
+      : Math.min(100, Math.round(((state.reputasiKota - repInfo.minRep) / Math.max(1, repInfo.nextRep - repInfo.minRep)) * 100));
+
+    let bodyHtml = "";
+    if (tab === "lelang") {
+      const auc = state.lelangAktif;
+      const tpl = D.TEMPLATE_MAP[auc.item.templateId] || { nama: "Barang Antik", ikon: "🏺", rarity: "langka", kategori: "seni" };
+      const katDef = D.KATEGORI && D.KATEGORI[tpl.kategori] ? D.KATEGORI[tpl.kategori] : { nama: tpl.kategori || "Antik", ikon: "🏺" };
+      const npc = auc.npc || { nama: auc.pemimpin || "Mas Reyhan", sifat: "Penantang Imbang", avatar: "assets/npc_collector.jpg" };
+      const step = Number(auc.step) || 25000;
+      const nextBidCost = auc.bidTertinggi + step;
+      const uangKurang = (Number(state.uang) || 0) < nextBidCost;
+      const playerLeading = auc.pemimpin === "Kamu";
+      const ribbonTxt = auc.selesai
+        ? auc.hasil === "menang"
+          ? "🎉 MENANG LELANG!"
+          : auc.hasil === "stok_penuh"
+          ? "📦 STOK PENUH"
+          : "😢 KALAH LELANG"
+        : `🔨 DUEL LELANG • RONDE ${auc.ronde}/${auc.maksRonde || 3}`;
+      const ribbonCls = auc.selesai
+        ? auc.hasil === "menang"
+          ? "is-win"
+          : "is-lose"
+        : "";
+      const tierChoice = auc.tierChoice || auc.tierId || "menengah";
+
+      const beliHtml = `
+        <div class="duel-tier-grid" role="group" aria-label="Pilih Kelas Lawan NPC">
+          <button type="button" class="duel-tier-btn ${tierChoice === "miskin" ? "active" : ""}" data-duel-tier="miskin">🟢 Miskin (Murah)</button>
+          <button type="button" class="duel-tier-btn ${tierChoice === "menengah" ? "active" : ""}" data-duel-tier="menengah">🟡 Menengah (Sedang)</button>
+          <button type="button" class="duel-tier-btn ${tierChoice === "kaya" ? "active" : ""}" data-duel-tier="kaya">🔴 Kaya (Agresif)</button>
+          <button type="button" class="duel-tier-btn ${tierChoice === "acak" ? "active" : ""}" data-duel-tier="acak">🎲 Acak (Random)</button>
+        </div>
+
+        <div class="duel-ribbon-wrap">
+          <div class="duel-ribbon ${ribbonCls}">${ribbonTxt}</div>
+        </div>
+
+        <div class="duel-arena">
+          <div class="duel-side duel-npc">
+            <div class="duel-npc-bubble">${esc(auc.npcDialog || "Berani adu tawar?")}</div>
+            <div class="duel-avatar-frame">
+              <img src="${esc(npc.avatar || "assets/npc_collector.jpg")}" alt="${esc(npc.nama)}" class="duel-avatar-img" />
+            </div>
+            <b class="duel-name">${esc(npc.nama)}</b>
+            <span class="duel-role-pill">${esc(auc.tierLabel || "Menengah")}</span>
+            <small class="duel-trait">${esc(npc.sifat || "")}</small>
+          </div>
+
+          <div class="duel-center">
+            <div class="duel-item-icon">${tpl.ikon || "🏺"}</div>
+            <b class="duel-item-title">${esc(tpl.nama)}</b>
+            <div class="duel-item-meta">${katDef.ikon} ${esc(katDef.nama)} • Kondisi ${Math.round(auc.item.kondisi || 75)}%</div>
+            <div class="duel-item-est">Estimasi Jual: <b>~${E.formatRp(auc.estimasiJual || 0)}</b></div>
+            <div class="duel-bid-box">
+              <div class="duel-bid-val">Tawaran Saat Ini: <b>${E.formatRp(auc.bidTertinggi)}</b></div>
+              <div class="duel-bid-lead">Penawar Tertinggi: <b>${playerLeading ? "⭐ Kamu" : esc(auc.pemimpin)}</b></div>
+            </div>
+          </div>
+
+          <div class="duel-side duel-player">
+            <div class="duel-avatar-frame is-player">
+              <span class="duel-player-sil">👤</span>
+            </div>
+            <b class="duel-name">KAMU</b>
+            <small class="duel-trait">${E.formatRp(state.uang || 0)}</small>
+            <span class="duel-status-pill ${playerLeading ? "is-lead" : "is-behind"}">${playerLeading ? "Memimpin ✨" : "Tertinggal ⚠️"}</span>
+          </div>
+        </div>
+
+        <div class="duel-actions">
+          ${
+            !auc.selesai
+              ? `<button type="button" class="duel-btn-raise" id="st2DuelRaise" ${uangKurang ? "disabled" : ""}>${uangKurang ? "Uang Kurang" : `Naikkan +${E.formatRp(step)}`}</button>
+                 <button type="button" class="duel-btn-fold" id="st2DuelFold">Mundur (Lepas)</button>`
+              : auc.hasil === "menang"
+              ? `<button type="button" class="duel-btn-raise" id="st2ClaimWorkshop">Klaim Barang &amp; Lanjut ke Workshop →</button>
+                 <button type="button" class="duel-btn-fold" id="st2DuelAgain">Duel Lagi</button>`
+              : `<button type="button" class="duel-btn-raise" id="st2DuelAgain">Duel Lagi (Pilih Lawan Baru)</button>`
+          }
+        </div>
+        <div class="duel-tip">💡 Tips: Pilih lawan sesuai modalmu. Lawan kaya menawar agresif tapi barangnya bernilai tinggi!</div>`;
+
+      const titipRows = state.stok.length
+        ? state.stok.map((it) => {
+            const t = D.TEMPLATE_MAP[it.templateId] || { nama: "Barang", ikon: "📦" };
+            const est = S2.estimasiHargaItem(state, it);
+            return `<div class="st2-list-row">
+              <div><b>${t.ikon || "📦"} ${esc(t.nama)}</b><div class="st2-sub">Kondisi ${Math.round(it.kondisi || 50)}% ${it.sertifikatAsli || it.tersertifikasi ? "• 📜 Bersertifikat" : ""} • Est. ${E.formatRp(est)}</div></div>
+              <button type="button" class="adm-btn is-green" data-st2-titip="${esc(it.uid)}">Titipkan</button>
+            </div>`;
+          }).join("")
+        : `<div class="st2-empty">Stok kosong — berburu dulu di Pasar Sidomulyo atau Lelang Kota!</div>`;
+
+      bodyHtml = `
+        <div class="st2-subtabs">
+          <button type="button" class="st2-subtab ${activeAuctionSubTab === "beli" ? "active" : ""}" id="st2SubBeli">🔨 Beli di Lelang</button>
+          <button type="button" class="st2-subtab ${activeAuctionSubTab === "titip" ? "active" : ""}" id="st2SubTitip">📤 Titip Lelang (+30%–80%)</button>
+        </div>
+        ${activeAuctionSubTab === "beli" ? beliHtml : `<div class="st2-list">${titipRows}</div>`}`;
+    } else if (tab === "etalase") {
+      const slotCards = [];
+      for (let i = 0; i < S2.KAP_ETALASE_SULTAN; i++) {
+        const slot = state.etalaseSultan[i];
+        if (!slot) {
+          slotCards.push(`<button type="button" class="st2-vip-slot is-empty" data-st2-focus-stok="1"><span>💎 Slot VIP #${i + 1} Kosong</span><small>Pilih dari stok di bawah</small></button>`);
+        } else {
+          const t = D.TEMPLATE_MAP[slot.item.templateId] || { nama: "Barang", ikon: "🏺" };
+          slotCards.push(`<div class="st2-vip-slot">
+            <b>${t.ikon || "🏺"} ${esc(t.nama)}</b>
+            <div class="st2-sub">${slot.cocokSorotan ? "✨ Cocok Sorotan" : "Bonus VIP"} +${slot.bonusPct}% • ${E.formatRp(slot.hargaPajang)}</div>
+            <div class="st2-btn-row">
+              <button type="button" class="adm-btn is-green" data-st2-jual="${i}">Jual Cepat (Pembeli Sultan)</button>
+              <button type="button" class="adm-btn" data-st2-tarik="${i}">Tarik ke Stok</button>
+            </div>
+          </div>`);
+        }
+      }
+      const stokRows = state.stok.length
+        ? state.stok.map((it) => {
+            const t = D.TEMPLATE_MAP[it.templateId] || { nama: "Barang", ikon: "📦" };
+            const isMatch = t.kategori === sorotan.id;
+            return `<div class="st2-list-row">
+              <div><b>${t.ikon || "📦"} ${esc(t.nama)}</b><div class="st2-sub">Kondisi ${Math.round(it.kondisi || 50)}% ${isMatch ? "• ✨ Cocok Sorotan (+30%)" : "• Bonus VIP (+15%)"} ${it.sertifikatAsli || it.tersertifikasi ? "• 📜 Asli" : ""}</div></div>
+              <button type="button" class="adm-btn is-gold" data-st2-pajang="${esc(it.uid)}">Pajang</button>
+            </div>`;
+          }).join("")
+        : `<div class="st2-empty">Stok kosong — berburu dulu di Pasar Sidomulyo atau Lelang Kota!</div>`;
+
+      bodyHtml = `
+        <div class="st2-banner">🎯 Kategori Sorotan Hari Ini: <b>${sorotan.ikon} ${esc(sorotan.nama)}</b> (Bonus harga hingga +${state.levelReputasiKota >= 2 ? 30 : 22}%)</div>
+        <div class="st2-vip-grid">${slotCards.join("")}</div>
+        <div class="adm-section-title" id="st2StokPickerTitle" style="margin-top:6px">Pilih dari Stok</div>
+        <div class="st2-list">${stokRows}</div>`;
+    } else if (tab === "kolektor") {
+      const reqRows = state.pesananKolektor.map((r) => {
+        const hasMatch = state.stok.some(
+          (it) => it.templateId === r.templateId && (Number(it.kondisi) || 0) >= r.minKondisi
+        );
+        return `
+        <div class="st2-card">
+          <div class="st2-list-row">
+            <div>
+              <b>${r.ikon} ${esc(r.namaBarang)}</b>
+              <div class="st2-sub">Pemesan: <b>${esc(r.npc)}</b> • Min Kondisi ${r.minKondisi}% • Batas Hari #${r.batasHari}</div>
+              <div class="st2-reward">Hadiah: ${E.formatRp(r.hadiahUang)} • +${r.hadiahRep} Rep Kota • +${r.hadiahDiamond} 💎</div>
+            </div>
+            <button type="button" class="adm-btn ${hasMatch ? "is-green" : ""}" data-st2-serah="${esc(r.id)}" ${hasMatch ? "" : "disabled"}>${hasMatch ? "Serahkan Barang" : "Stok Belum Cocok"}</button>
+          </div>
+        </div>`;
+      }).join("");
+      bodyHtml = `<div class="st2-list">${reqRows}</div>`;
+    } else if (tab === "workshop") {
+      const wsRows = state.stok.map((it) => {
+        const t = D.TEMPLATE_MAP[it.templateId] || { nama: "Barang", ikon: "📦" };
+        const kond = Math.round(Number(it.kondisi) || 50);
+        const sudahCert = Boolean(it.sertifikatAsli || it.tersertifikasi);
+        return `<div class="st2-list-row">
+          <div>
+            <b>${t.ikon || "📦"} ${esc(t.nama)}</b>
+            <div class="st2-sub">Kondisi ${kond}% ${sudahCert ? "• 📜 Tersertifikasi (+25%)" : ""}</div>
+          </div>
+          <div class="st2-btn-row">
+            <button type="button" class="adm-btn is-green" data-st2-clean="${esc(it.uid)}" ${kond >= 100 ? "disabled" : ""}>${kond >= 100 ? "Prima 100%" : `Bersihkan (${E.formatRp(S2.BIAYA_RESTORASI_PRO)})`}</button>
+            <button type="button" class="adm-btn is-gold" data-st2-cert="${esc(it.uid)}" ${!state.alatRestorasiPro || sudahCert ? "disabled" : ""}>${sudahCert ? "📜 Bersertifikat" : `Sertifikat (${E.formatRp(S2.BIAYA_SERTIFIKASI)})`}</button>
+          </div>
+        </div>`;
+      }).join("");
+      bodyHtml = `
+        <div class="st2-vip-grid">
+          <div class="st2-card">
+            <b>🛠️ Alat Restorasi Pro</b>
+            <div class="st2-sub">Kurangi risiko gagal &amp; buka opsi Sertifikasi Keaslian (+25% nilai jual).</div>
+            <button type="button" class="adm-btn is-gold" id="st2BuyAlatPro" ${state.alatRestorasiPro ? "disabled" : ""}>
+              ${state.alatRestorasiPro ? "✅ Sudah Aktif" : `Aktifkan (${E.formatRp(S2.HARGA_ALAT_PRO)})`}
+            </button>
+          </div>
+          <div class="st2-card">
+            <b>👨‍🔧 Asisten Bengkel</b>
+            <div class="st2-sub">Otomatis membersihkan 1–2 barang kotor di stok (+15 kondisi).</div>
+            <div class="st2-btn-row">
+              ${
+                state.asistenBengkelAktif
+                  ? `<button type="button" class="adm-btn is-green" id="st2RunAsisten">Bersihkan Stok Sekarang</button>`
+                  : `<button type="button" class="adm-btn is-gold" id="st2BuyAsisten">Rekrut (${E.formatRp(S2.HARGA_ASISTEN)})</button>`
+              }
+            </div>
+          </div>
+        </div>
+        <div class="adm-section-title" style="margin-top:6px">🔧 Restorasi &amp; Sertifikasi Barang Stok</div>
+        <div class="st2-list">${wsRows || `<div class="st2-empty">Stok kosong — berburu dulu di Pasar Sidomulyo atau Lelang Kota!</div>`}</div>`;
+    } else {
+      const lvRows = S2.REPUTASI_LEVELS.map((lv) => {
+        const done = state.reputasiKota >= lv.minRep;
+        return `<div class="st2-list-row ${done ? "is-unlocked" : ""}">
+          <div><b>${done ? "✅" : "🔒"} Lv.${lv.level} — ${esc(lv.nama)}</b><div class="st2-sub">${esc(lv.perk)}</div></div>
+          <span class="adm-flag-pill ${done ? "is-on" : ""}">${lv.minRep} Rep</span>
+        </div>`;
+      }).join("");
+      bodyHtml = `
+        <div class="st2-card">
+          <div class="st2-list-row">
+            <div><b>Lv.${repInfo.level} — ${esc(repInfo.nama)}</b><div class="st2-sub">${state.reputasiKota} / ${repInfo.nextRep} Reputasi Kota</div></div>
+            <span class="adm-flag-pill is-on">${repPct}%</span>
+          </div>
+          <div class="st2-prog"><div class="st2-prog-fill" style="width:${repPct}%"></div></div>
+        </div>
+        <div class="st2-list">${lvRows}</div>`;
+    }
+
+    const wrap = document.createElement("div");
+    wrap.className = "story-modal-backdrop s2-backdrop";
+    wrap.setAttribute("role", "dialog");
+    wrap.setAttribute("aria-modal", "true");
+    wrap.innerHTML = `
+      <div class="s2-wood-modal st2-modal">
+        <div class="s2-wood-head">
+          <div class="s2-head-left">
+            <span class="s2-head-kicker">${isLocalAdminAllowed && isAdminSession ? "🛠️ MODE ADMIN • " : ""}STAGE 2 • PUSAT KOTA</span>
+            <h2 class="s2-head-title">🏛️ RUKO &amp; GALERI BARANG ANTIK (PUSAT KOTA)</h2>
+          </div>
+          <div style="display:flex;gap:6px;flex-shrink:0">
+            <button type="button" class="s2-close-x" id="btnSt2HelpModal" title="Panduan Stage 2">?</button>
+            <button type="button" class="s2-close-x" id="btnCloseSt2">✕ Tutup Panel</button>
+          </div>
+        </div>
+        <div class="st2-top-meta">
+          <span>💰 <b>${E.formatRp(state.uang || 0)}</b></span>
+          <span>💎 <b>${(state.diamond || 0)}</b></span>
+          <span>⭐ Rep Kota Lv.${repInfo.level} (<b>${state.reputasiKota}</b>)</span>
+          <span>📦 Stok: <b>${state.stok.length}/${E.kapStok(state)}</b></span>
+        </div>
+        <div class="st2-tabs">
+          <button type="button" class="st2-tab ${tab === "lelang" ? "active" : ""}" data-st2-tab="lelang">🔨 Lelang</button>
+          <button type="button" class="st2-tab ${tab === "etalase" ? "active" : ""}" data-st2-tab="etalase">💎 Etalase VIP</button>
+          <button type="button" class="st2-tab ${tab === "kolektor" ? "active" : ""}" data-st2-tab="kolektor">📜 Kolektor</button>
+          <button type="button" class="st2-tab ${tab === "workshop" ? "active" : ""}" data-st2-tab="workshop">🔧 Workshop</button>
+          <button type="button" class="st2-tab ${tab === "reputasi" ? "active" : ""}" data-st2-tab="reputasi">⭐ Reputasi</button>
+        </div>
+        <div class="s2-parchment-body">${bodyHtml}</div>
+      </div>`;
+
+    document.body.appendChild(wrap);
+    storyModalEl = wrap;
+    storyModalOpen = true;
+    syncTouchPadVisibility();
+
+    const refresh = (msg, ok = true) => {
+      E.saveGame(state, E.getActiveSlot(), { immediate: Boolean(ok) });
+      render();
+      renderStage2Scene();
+      if (msg) showToast(msg);
+      openStage2Modal(activeStage2Tab);
+    };
+
+    wrap.querySelector("#btnCloseSt2").onclick = () => {
+      closeStoryModal();
+      if (stage2SceneEl) {
+        renderStage2Scene();
+      } else {
+        enterStage2Scene();
+      }
+    };
+    wrap.addEventListener("click", (e) => {
+      if (e.target === wrap) {
+        closeStoryModal();
+        if (stage2SceneEl) renderStage2Scene();
+      }
+    });
+    wrap.querySelectorAll("[data-st2-tab]").forEach((b) => {
+      b.onclick = () => openStage2Modal(b.dataset.st2Tab);
+    });
+    if (wrap.querySelector("#st2SubBeli")) wrap.querySelector("#st2SubBeli").onclick = () => { activeAuctionSubTab = "beli"; openStage2Modal("lelang"); };
+    if (wrap.querySelector("#st2SubTitip")) wrap.querySelector("#st2SubTitip").onclick = () => { activeAuctionSubTab = "titip"; openStage2Modal("lelang"); };
+    wrap.querySelectorAll("[data-duel-tier]").forEach((b) => {
+      b.onclick = () => {
+        S2.generateLelangHarian(state, b.dataset.duelTier);
+        refresh(`🎯 Duel baru disiapkan (${b.textContent.trim()})!`);
+      };
+    });
+    if (wrap.querySelector("#st2DuelRaise")) {
+      wrap.querySelector("#st2DuelRaise").onclick = () => {
+        const r = S2.bidLelang(state, state.lelangAktif?.step || 25000);
+        refresh(r.pesan, r.ok);
+      };
+    }
+    if (wrap.querySelector("#st2DuelFold")) {
+      wrap.querySelector("#st2DuelFold").onclick = () => {
+        const r = S2.bidLelang(state, "mundur");
+        refresh(r.pesan, r.ok);
+      };
+    }
+    if (wrap.querySelector("#st2DuelAgain")) {
+      wrap.querySelector("#st2DuelAgain").onclick = () => {
+        S2.generateLelangHarian(state, state.lelangAktif?.tierChoice || "menengah");
+        refresh("🔨 Lawan baru siap di arena Duel Lelang!");
+      };
+    }
+    if (wrap.querySelector("#st2ClaimWorkshop")) {
+      wrap.querySelector("#st2ClaimWorkshop").onclick = () => {
+        openStage2Modal("workshop");
+      };
+    }
+    wrap.querySelectorAll("[data-st2-titip]").forEach((b) => {
+      b.onclick = () => { const r = S2.titipLelang(state, b.dataset.st2Titip); refresh(r.pesan, r.ok); };
+    });
+    wrap.querySelectorAll("[data-st2-pajang]").forEach((b) => {
+      b.onclick = () => { const r = S2.taruhEtalaseSultan(state, b.dataset.st2Pajang); refresh(r.pesan, r.ok); };
+    });
+    wrap.querySelectorAll("[data-st2-tarik]").forEach((b) => {
+      b.onclick = () => { const r = S2.tarikEtalaseSultan(state, Number(b.dataset.st2Tarik)); refresh(r.pesan, r.ok); };
+    });
+    wrap.querySelectorAll("[data-st2-jual]").forEach((b) => {
+      b.onclick = () => { const r = S2.jualEtalaseSultan(state, Number(b.dataset.st2Jual)); refresh(r.pesan, r.ok); };
+    });
+    wrap.querySelectorAll("[data-st2-serah]").forEach((b) => {
+      b.onclick = () => { const r = S2.serahkanPesananKolektor(state, b.dataset.st2Serah); refresh(r.pesan, r.ok); };
+    });
+    if (wrap.querySelector("#st2BuyAlatPro")) wrap.querySelector("#st2BuyAlatPro").onclick = () => { const r = S2.beliAlatPro(state); refresh(r.pesan, r.ok); };
+    if (wrap.querySelector("#st2BuyAsisten")) wrap.querySelector("#st2BuyAsisten").onclick = () => { const r = S2.rekrutAsisten(state); refresh(r.pesan, r.ok); };
+    if (wrap.querySelector("#st2RunAsisten")) wrap.querySelector("#st2RunAsisten").onclick = () => { const r = S2.jalankanAsisten(state); refresh(r.pesan, true); };
+    wrap.querySelector("#btnSt2HelpModal").onclick = () => openStage2TutorialModal(0);
+    wrap.querySelectorAll("[data-st2-focus-stok]").forEach((b) => {
+      b.onclick = () => {
+        const el = wrap.querySelector("#st2StokPickerTitle");
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      };
+    });
+    wrap.querySelectorAll("[data-st2-clean]").forEach((b) => {
+      b.onclick = () => { const r = S2.bersihkanRestorasiItem(state, b.dataset.st2Clean); refresh(r.pesan, r.ok); };
+    });
+    wrap.querySelectorAll("[data-st2-cert]").forEach((b) => {
+      b.onclick = () => { const r = S2.sertifikasiItem(state, b.dataset.st2Cert); refresh(r.pesan, r.ok); };
+    });
   }
 
   function openSanksiPenagihOverlay(sanksi) {
@@ -3581,6 +4876,7 @@
       $("btnMenuLoad").onclick = () => openSlotsOverlay({ mode: "load", fromMenu: true });
     }
     $("btnMenuNew").onclick = () => {
+      isAdminSession = false;
       if (isAuth) {
         openSlotsOverlay({ mode: "new", fromMenu: true });
       } else {
@@ -3589,6 +4885,7 @@
     };
     if ($("btnMenuAdminTest")) {
       $("btnMenuAdminTest").onclick = () => {
+        isAdminSession = true;
         guestTutorialDone = true;
         enterGame(E.startNewInSlot(1), { isNew: true, slotNum: 1 });
         openAdminTestModal();

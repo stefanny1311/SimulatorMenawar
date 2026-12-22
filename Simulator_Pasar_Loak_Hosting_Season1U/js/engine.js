@@ -60,6 +60,20 @@ window.Loak.Engine = (() => {
       debtPaidOffShown: false,
       season2TeaserUnlocked: false,
       season2TeaserWatched: false,
+      stageAktif: "sidomulyo",
+      stage2Unlocked: false,
+      stage2TutorialDone: false,
+      reputasiKota: 0,
+      levelReputasiKota: 1,
+      etalaseSultan: [],
+      pesananKolektor: [],
+      asistenBengkelAktif: false,
+      alatRestorasiPro: false,
+      punyaKacaPembesar: false,
+      punyaTasBesar: false,
+      bonusLelangAktif: false,
+      renovasiRumah: { halaman: 0, ruang_tamu: 0, kamar_tidur: 0, gudang: 0 },
+      lelangAktif: null,
       hariTanpaCicil: 0,
       cicilanPeriodeIni: 0,
       gagalCicilan: 0,
@@ -553,7 +567,7 @@ window.Loak.Engine = (() => {
   }
 
   const energiMaks = (state) => C.ENERGI_AWAL + (state.upgrades.energi || 0) * 2;
-  const kapStok = (state) => C.KAPASITAS_STOK_AWAL + (state.upgrades.stok || 0) * 4;
+  const kapStok = (state) => C.KAPASITAS_STOK_AWAL + (state.upgrades.stok || 0) * 4 + (state.punyaTasBesar ? 2 : 0);
   const kapEtalase = (state) => C.KAPASITAS_ETALASE_AWAL + (state.upgrades.etalase || 0) * 2;
   const jamTutupMaks = (state) => C.JAM_TUTUP_MENIT + (state.upgrades?.lampu_tenda || 0) * 60;
   const xpUntukLevel = (level) => 100 + Math.max(0, Math.floor(Number(level) || 1) - 1) * 50;
@@ -2044,6 +2058,26 @@ window.Loak.Engine = (() => {
     if (typeof parsed.debtPaidOffShown !== "boolean") parsed.debtPaidOffShown = false;
     if (typeof parsed.season2TeaserUnlocked !== "boolean") parsed.season2TeaserUnlocked = false;
     if (typeof parsed.season2TeaserWatched !== "boolean") parsed.season2TeaserWatched = false;
+    if (parsed.stageAktif !== "pusat_kota") parsed.stageAktif = "sidomulyo";
+    if (typeof parsed.stage2Unlocked !== "boolean") parsed.stage2Unlocked = false;
+    if (typeof parsed.stage2TutorialDone !== "boolean") parsed.stage2TutorialDone = false;
+    parsed.reputasiKota = Math.max(0, Math.floor(Number(parsed.reputasiKota) || 0));
+    parsed.levelReputasiKota = clamp(Math.floor(Number(parsed.levelReputasiKota) || 1), 1, 5);
+    if (!Array.isArray(parsed.etalaseSultan)) parsed.etalaseSultan = [];
+    if (!Array.isArray(parsed.pesananKolektor)) parsed.pesananKolektor = [];
+    if (typeof parsed.asistenBengkelAktif !== "boolean") parsed.asistenBengkelAktif = false;
+    if (typeof parsed.alatRestorasiPro !== "boolean") parsed.alatRestorasiPro = false;
+    if (typeof parsed.punyaKacaPembesar !== "boolean") parsed.punyaKacaPembesar = false;
+    if (typeof parsed.punyaTasBesar !== "boolean") parsed.punyaTasBesar = false;
+    if (typeof parsed.bonusLelangAktif !== "boolean") parsed.bonusLelangAktif = false;
+    parsed.renovasiRumah = {
+      halaman: 0,
+      ruang_tamu: 0,
+      kamar_tidur: 0,
+      gudang: 0,
+      ...(parsed.renovasiRumah && typeof parsed.renovasiRumah === "object" ? parsed.renovasiRumah : {}),
+    };
+    if (parsed.lelangAktif !== null && typeof parsed.lelangAktif !== "object") parsed.lelangAktif = null;
     parsed.statusAkhir = null; // Season 1 terus berlanjut tanpa layar Win/Game Over
     if (parsed.pasar && typeof parsed.pasar.tutupMalam !== "boolean") parsed.pasar.tutupMalam = false;
     parsed.upgrades = { energi: 0, etalase: 0, stok: 0, inspeksi: 0, bengkel: 0, lampu_tenda: 0, lidah_emas: 0, ...(parsed.upgrades || {}) };
