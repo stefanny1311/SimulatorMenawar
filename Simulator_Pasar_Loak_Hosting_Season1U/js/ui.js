@@ -3221,7 +3221,18 @@
     const sesi = activeSesiTawar;
     const npcStyle = npcStyleForSumber(sumberId);
     const sabarPct = Math.round((sesi.kesabaran / sesi.kesabaranMaks) * 100);
-    const tawarHalus = E.roundRp(sesi.hargaSekarang * 0.82);
+    const moodInfo = sesi.status === "deal"
+      ? { ico: "😄", label: "Deal! Puas", cls: "mood-ok" }
+      : sesi.status === "pergi"
+      ? { ico: "😡", label: "Kesal & Pergi", cls: "mood-angry" }
+      : sabarPct >= 75
+      ? { ico: "😊", label: "Ramah & Terbuka", cls: "mood-ok" }
+      : sabarPct >= 50
+      ? { ico: "🙂", label: "Mulai Pertimbangkan", cls: "mood-warm" }
+      : sabarPct >= 25
+      ? { ico: "😐", label: "Agak Ragu", cls: "mood-mid" }
+      : { ico: "😠", label: "Hampir Marah!", cls: "mood-angry" };
+    const tawarHalus = E.roundRp(sesi.hargaSekarang * 0.85);
     const tawarNgegas = E.roundRp(sesi.hargaSekarang * 0.65);
 
     const speech = lastNpcSpeech || `Silakan dilihat-lihat, Mas. Barang ini saya buka di <b>${E.formatRp(sesi.hargaSekarang)}</b>. Mau ditawar?`;
@@ -3250,9 +3261,13 @@
       <div class="dual-layout">
         ${buildInspectCardHtml(item)}
         <div class="npc-panel">
-          <div class="npc-portrait-wrap">${Art.npcPortrait(npcStyle, sesi.penjual.nama)}</div>
+          <div class="npc-portrait-wrap">
+            ${Art.npcPortrait(npcStyle, sesi.penjual.nama)}
+            <span class="npc-mood-float ${moodInfo.cls}" title="Suasana hati penjual">${moodInfo.ico}</span>
+          </div>
           <div class="npc-nameplate">${esc(sesi.penjual.nama)}</div>
           <div class="npc-box">
+            <div class="npc-mood-pill ${moodInfo.cls}">${moodInfo.ico} Suasana hati: <b>${moodInfo.label}</b></div>
             <p class="npc-speech">${speech}</p>
             <div class="muted" style="margin-bottom:6px">Kesabaran: <b>${sabarPct}%</b></div>
             <div class="bar-wrap" style="margin-bottom:12px"><div class="bar-fill ${sabarPct < 35 ? "low" : sabarPct < 65 ? "mid" : ""}" style="width:${sabarPct}%"></div></div>
@@ -4144,6 +4159,13 @@
     const sabarMaks = tw.kesabaranMaks ?? 4;
     const sabar = tw.kesabaran ?? sabarMaks;
     const sabarPct = Math.round((sabar / sabarMaks) * 100);
+    const buyerMood = sabarPct >= 75
+      ? { ico: "😊", label: "Tertarik", cls: "mood-ok" }
+      : sabarPct >= 50
+      ? { ico: "🙂", label: "Pertimbangkan", cls: "mood-warm" }
+      : sabarPct >= 25
+      ? { ico: "😐", label: "Agak Ragu", cls: "mood-mid" }
+      : { ico: "😠", label: "Hampir Pergi!", cls: "mood-angry" };
     const speech = tw.speech || `Barang menarik ini, Mas. Kalau <b>${E.formatRp(tw.hargaTawar)}</b> boleh saya ambil?`;
     const maksJual = E.batasHargaJualMaks(slot.item);
     const defaultCounter = Math.max(tw.hargaPasang, tw.hargaTawar);
@@ -4153,12 +4175,16 @@
       <div class="dual-layout">
         ${buildInspectCardHtml(slot.item, { interactive: false })}
         <div class="npc-panel">
-          <div class="npc-portrait-wrap">${Art.npcPortrait(style, namaTampil)}</div>
+          <div class="npc-portrait-wrap">
+            ${Art.npcPortrait(style, namaTampil)}
+            <span class="npc-mood-float ${buyerMood.cls}" title="Suasana hati pembeli">${buyerMood.ico}</span>
+          </div>
           <div class="npc-nameplate">
             ${esc(namaTampil)}
             <span class="eco-pill" style="background:${st.bg};color:${st.warna}">${esc(st.badge)}</span>
           </div>
           <div class="npc-box">
+            <div class="npc-mood-pill ${buyerMood.cls}">${buyerMood.ico} Suasana hati: <b>${buyerMood.label}</b></div>
             <p class="npc-speech">${speech}</p>
             <div class="muted" style="display:flex;justify-content:space-between;margin-bottom:4px;gap:6px;flex-wrap:wrap">
               <span>Pasang: <b>${E.formatRp(tw.hargaPasang)}</b> • Pasaran: <b>${formatShortRp(maksJual)}</b></span>

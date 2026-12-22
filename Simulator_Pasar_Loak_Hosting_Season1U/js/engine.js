@@ -618,16 +618,18 @@ window.Loak.Engine = (() => {
     const t = D.TEMPLATE_MAP[item.templateId];
     if (!t) return 3000;
     const rentang = rentangHargaRarity(t.rarity);
+    const kond = clamp(Number(item.kondisi) || 0, 0, 100);
 
-    let nilai = t.nilaiDasar;
-    // Kondisi memengaruhi posisi harga di dalam rentang rarity-nya
-    nilai *= 0.68 + 0.36 * (item.kondisi / 100);
-    // Tren kategori memberi variasi wajar tanpa menembus jauh dari kelas rarity
+    // Posisi dasar mengikuti rentang rarity terbaru (t.nilaiDasar di-clamp dulu agar skala adil)
+    let nilai = clamp(t.nilaiDasar || rentang.tengah, rentang.min, rentang.maks);
+    // Restorasi (kondisi naik) secara nyata menaikkan harga pasar! (0.58x -> 1.30x)
+    nilai *= 0.58 + 0.72 * (kond / 100);
+    // Tren kategori memberi variasi wajar
     const trenKat = pasar?.tren?.[t.kategori] ?? 1;
     nilai *= 1 + (trenKat - 1) * 0.32;
     // Atribut tersembunyi
     let rawAttr = 1;
-    for (const a of item.atributTersembunyi) {
+    for (const a of (Array.isArray(item.atributTersembunyi) ? item.atributTersembunyi : [])) {
       const def = D.ATRIBUT[a];
       if (def) rawAttr *= def.pengali;
     }
@@ -635,13 +637,19 @@ window.Loak.Engine = (() => {
     nilai *= multAttr;
     // Bonus jika cerita lore sudah terungkap
     if (item.loreTerbuka) nilai *= 1.06;
+    // Bonus stempel ASLI ✓ dari Kantor Sertifikasi / Workshop Pro (+25%)
+    if (item.tersertifikasi || item.sertifikatAsli) nilai *= 1.25;
 
     // Barang replika jatuh nilainya (agar inspeksi Lampu UV tetap sangat penting!)
     if (item.keaslian === "replika") {
       return Math.max(1000, Math.round(nilai * 0.35));
     }
 
-    return Math.round(clamp(nilai, rentang.min, rentang.maks));
+    // Izinkan harga pasar menembus batas atas rarity jika barang direstorasi dengan baik (maks +35% di 100%)
+    const restorasiCapMult = kond >= 70 ? 1 + ((kond - 70) / 30) * 0.35 : 1;
+    const certCapMult = (item.tersertifikasi || item.sertifikatAsli) ? 1.25 : 1;
+    const maxCap = Math.round(rentang.maks * restorasiCapMult * certCapMult);
+    return Math.round(clamp(nilai, rentang.min, maxCap));
   }
 
   function estimasiNilai(item, state) {
@@ -945,23 +953,29 @@ window.Loak.Engine = (() => {
       return { ok: true, status: "deal", harga: tawaran, pesan: `Sepakat di ${formatRp(tawaran)}!` };
     }
 
-    const gap = (sesi.hargaMinimal - tawaran) / sesi.hargaMinimal;
-    sesi.kesabaran -= Math.max(0.5, 1 + gap * 3 - state.skill.menawar * 0.01);
+    const gap = (sesi.hargaMinimal - tawaran) / Math.max(1, sesi.hargaMinimal);
+    sesi.kesabaran -= Math.max(0.35, 0.75 + gap * 2.2 - state.skill.menawar * 0.012);
 
     if (sesi.kesabaran <= 0) {
       sesi.kesabaran = 0;
       sesi.selesai = true;
       sesi.status = "pergi";
-      return { ok: true, status: "pergi", pesan: "Penjual kesal dan menolak menjual barang ini!" };
+      return { ok: true, status: "pergi", pesan: "😠 Penjual kesal dan menolak menjual barang ini!" };
     }
 
-    const balasan = roundRp(Math.max(sesi.hargaMinimal, sesi.hargaAwal * (1 - 0.09 * sesi.ronde)));
+    const balasan = roundRp(Math.max(sesi.hargaMinimal, sesi.hargaAwal * (1 - 0.1 * sesi.ronde)));
     sesi.hargaSekarang = Math.min(sesi.hargaSekarang, balasan);
+    const hint =
+      gap <= 0.08
+        ? `"Wah, hampir cocok! Tambah sedikit lagi ke ${formatRp(sesi.hargaSekarang)} deh."`
+        : gap <= 0.18
+        ? `"Lumayan dekat nih. Bagaimana kalau ${formatRp(sesi.hargaSekarang)}?"`
+        : `"Belum dapat segitu. Paling mentok sekarang ${formatRp(sesi.hargaSekarang)}."`;
     return {
       ok: true,
       status: "balas",
       harga: sesi.hargaSekarang,
-      pesan: `"Belum dapat. Bagaimana kalau ${formatRp(sesi.hargaSekarang)}?"`,
+      pesan: hint,
     };
   }
 
